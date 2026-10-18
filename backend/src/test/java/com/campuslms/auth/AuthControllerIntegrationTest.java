@@ -5,6 +5,7 @@ import com.campuslms.entity.LoginIdentifier;
 import com.campuslms.entity.Role;
 import com.campuslms.entity.User;
 import com.campuslms.repository.LoginIdentifierRepository;
+import com.campuslms.repository.TeacherProfileRepository;
 import com.campuslms.repository.UserRepository;
 import com.campuslms.security.JwtService;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -61,6 +62,9 @@ class AuthControllerIntegrationTest {
 
     @MockBean
     private com.campuslms.repository.StudentProfileRepository studentProfileRepository;
+
+    @MockBean
+    private TeacherProfileRepository teacherProfileRepository;
 
     @MockBean
     private com.campuslms.service.AdminTeacherService adminTeacherService;

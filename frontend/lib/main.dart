@@ -13,10 +13,11 @@ import 'package:frontend/src/features/admin/repositories/admin_academic_structur
 import 'package:frontend/src/features/admin/repositories/admin_student_repository.dart';
 import 'package:frontend/src/features/admin/repositories/admin_teacher_repository.dart';
 import 'package:frontend/src/features/admin/screens/admin_dashboard_screen.dart';
-import 'package:frontend/src/features/dashboard/teacher_dashboard_screen.dart';
+import 'package:frontend/src/features/navigation/teacher_navigation_shell.dart';
 import 'package:frontend/src/features/courses/repositories/courses_repository.dart';
 import 'package:frontend/src/features/navigation/student_navigation_shell.dart';
 import 'package:frontend/src/features/profile/repositories/student_profile_repository.dart';
+import 'package:frontend/src/features/profile/repositories/teacher_profile_repository.dart';
 
 void main() {
   runApp(const CampusLmsApp());
@@ -83,9 +84,13 @@ class CampusLmsApp extends StatelessWidget {
                     : identifier;
                 Navigator.of(context).push(
                   MaterialPageRoute(
-                    builder: (_) => TeacherDashboardScreen(
+                    builder: (_) => TeacherNavigationShell(
                       teacherIdentifier: teacherId,
                       attendanceRepository: HttpTeacherAttendanceRepository(
+                        apiClient: authService.apiClient,
+                        tokenStorage: authService.tokenStorage,
+                      ),
+                      profileRepository: HttpTeacherProfileRepository(
                         apiClient: authService.apiClient,
                         tokenStorage: authService.tokenStorage,
                       ),

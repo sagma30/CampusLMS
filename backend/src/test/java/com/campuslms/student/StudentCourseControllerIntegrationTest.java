@@ -37,6 +37,9 @@ class StudentCourseControllerIntegrationTest {
     private StudentProfileRepository studentProfileRepository;
 
     @MockBean
+    private TeacherProfileRepository teacherProfileRepository;
+
+    @MockBean
     private EnrollmentRepository enrollmentRepository;
 
     @MockBean

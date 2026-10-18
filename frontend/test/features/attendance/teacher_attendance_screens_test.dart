@@ -134,11 +134,10 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Welcome back, Dr. Ramesh Deshmukh'), findsOneWidget);
-      expect(find.text('TCH-100'), findsOneWidget);
+      expect(find.text('Good morning, Dr. Ramesh Deshmukh'), findsOneWidget);
       expect(find.text('MCA101'), findsOneWidget);
-      expect(find.text('Data Structures & Algorithms'), findsOneWidget);
-      expect(find.text('Pending'), findsOneWidget);
+      expect(find.text('Data Structures & Algorithms'), findsWidgets);
+      expect(find.text('COMPLETED'), findsOneWidget);
       expect(find.text('Mark Attendance'), findsOneWidget);
     });
 
@@ -167,7 +166,7 @@ void main() {
       await tester.tap(find.byKey(const Key('teacher_lectures_retry_button')));
       await tester.pumpAndSettle();
 
-      expect(find.text('MCA101'), findsOneWidget);
+      expect(find.textContaining('MCA101'), findsWidgets);
     });
 
     testWidgets('Tapping Sign Out on avatar shows dialog and confirms sign out', (WidgetTester tester) async {

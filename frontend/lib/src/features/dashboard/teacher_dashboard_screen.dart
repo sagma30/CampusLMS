@@ -7,22 +7,32 @@ import 'package:frontend/src/features/attendance/repositories/teacher_attendance
 import 'package:frontend/src/features/attendance/teacher_roster_attendance_screen.dart';
 import 'package:frontend/src/shared/widgets/app_card.dart';
 import 'package:frontend/src/shared/widgets/pill_badge.dart';
-import 'package:frontend/src/shared/widgets/section_header.dart';
 
 /// Teacher Dashboard Screen.
-/// Follows the visual hierarchy and design tokens of the approved Campus LMS design system.
+/// Faithfully reproduces the layout, typography, components, and hierarchy
+/// of `docs/ui-references/teacher_dashboard_reference.png`.
 class TeacherDashboardScreen extends StatefulWidget {
   final String teacherIdentifier;
   final String teacherName;
+  final String? customGreeting;
+  final String? departmentName;
   final TeacherAttendanceRepository attendanceRepository;
   final VoidCallback? onSignOut;
+  final VoidCallback? onScheduleTap;
+  final VoidCallback? onTeachingsTap;
+  final VoidCallback? onProfileTap;
 
   const TeacherDashboardScreen({
     super.key,
     required this.teacherIdentifier,
     this.teacherName = 'Faculty Member',
+    this.customGreeting,
+    this.departmentName,
     required this.attendanceRepository,
     this.onSignOut,
+    this.onScheduleTap,
+    this.onTeachingsTap,
+    this.onProfileTap,
   });
 
   @override
@@ -112,7 +122,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
   }
 
   void _showSignOutDialog() {
-    showDialog(
+    showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text('Sign Out', style: AppTypography.cardTitle),
@@ -139,6 +149,72 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
     );
   }
 
+  void _showFeaturePreviewSheet(String title, String description) {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => Container(
+        padding: const EdgeInsets.all(20),
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFEFF6FF),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Icon(Icons.info_outline, color: Color(0xFF2563EB)),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    title,
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textNavy,
+                    ),
+                  ),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.close, size: 20, color: AppColors.textMuted),
+                  onPressed: () => Navigator.of(ctx).pop(),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Text(
+              description,
+              style: const TextStyle(fontSize: 13, color: AppColors.textMuted, height: 1.4),
+            ),
+            const SizedBox(height: 20),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.brandRed,
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                ),
+                onPressed: () => Navigator.of(ctx).pop(),
+                child: const Text('Understood'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -157,13 +233,13 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
               children: [
                 _buildGreetingHeader(),
                 const SizedBox(height: 16),
+                _buildCurrentClassHeroSection(),
+                const SizedBox(height: 20),
                 _buildQuickActionGrid(),
                 const SizedBox(height: 20),
-                _buildLecturesSection(),
+                _buildScheduleTimelineSection(),
                 const SizedBox(height: 20),
-                _buildSamplePendingTasksSection(),
-                const SizedBox(height: 16),
-                _buildSampleNoticeBanner(),
+                _buildNeedsAttentionSection(),
                 const SizedBox(height: 24),
               ],
             ),
@@ -220,38 +296,25 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
                   ),
                 ),
                 const SizedBox(width: 10),
-                // Title and Institute Subtitle
+                // Title: CampusLMS (Bold Navy) & Subtitle: MET IOM
                 const Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Row(
-                      children: [
-                        Text(
-                          'Campus ',
-                          style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w800,
-                            color: AppColors.brandRedDark,
-                            letterSpacing: -0.3,
-                          ),
-                        ),
-                        Text(
-                          'LMS',
-                          style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w800,
-                            color: AppColors.textDark,
-                            letterSpacing: -0.3,
-                          ),
-                        ),
-                      ],
+                    Text(
+                      'CampusLMS',
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.textNavy,
+                        letterSpacing: -0.3,
+                      ),
                     ),
                     Text(
-                      'MET Institute of Management',
+                      'MET IOM',
                       style: TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w500,
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w600,
                         color: AppColors.textMuted,
                       ),
                     ),
@@ -263,15 +326,13 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
                   key: const Key('teacher_search_button'),
                   icon: const Icon(Icons.search, size: 22, color: AppColors.textNavy),
                   onPressed: () {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Search is preview only'),
-                        duration: Duration(seconds: 1),
-                      ),
+                    _showFeaturePreviewSheet(
+                      'Search Faculty Portal',
+                      'Search will allow faculty to instantly locate students, course modules, assignments, and curriculum topics.',
                     );
                   },
                 ),
-                // Notifications Preview Button
+                // Notifications Preview Button with badge
                 Stack(
                   alignment: Alignment.topRight,
                   children: [
@@ -283,11 +344,9 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
                         color: AppColors.textNavy,
                       ),
                       onPressed: () {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('Faculty notifications preview'),
-                            duration: Duration(seconds: 1),
-                          ),
+                        _showFeaturePreviewSheet(
+                          'Faculty Alerts & Notifications',
+                          'System alerts including deadline warnings, attendance correction notices, and timetable updates.',
                         );
                       },
                     ),
@@ -298,7 +357,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
                         width: 7,
                         height: 7,
                         decoration: const BoxDecoration(
-                          color: AppColors.brandRedDark,
+                          color: AppColors.brandRed,
                           shape: BoxShape.circle,
                         ),
                       ),
@@ -337,7 +396,103 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
     );
   }
 
+  static final List<String> _weekdays = [
+    'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'
+  ];
+  static final List<String> _months = [
+    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
+  ];
+
+  String _formatTodayHeader(DateTime now) {
+    final weekday = _weekdays[now.weekday - 1];
+    final month = _months[now.month - 1];
+    final dateStr = '$weekday, ${now.day} $month';
+    if (widget.departmentName != null && widget.departmentName!.trim().isNotEmpty) {
+      return '$dateStr · ${widget.departmentName!.trim()}';
+    }
+    return dateStr;
+  }
+
+  static DateTime? _combineDateAndTime(DateTime date, String timeStr) {
+    if (timeStr.trim().isEmpty) return null;
+    try {
+      final trimmed = timeStr.trim().toUpperCase();
+      final isPM = trimmed.endsWith('PM');
+      final isAM = trimmed.endsWith('AM');
+      final clean = trimmed.replaceAll('AM', '').replaceAll('PM', '').trim();
+      final parts = clean.split(':');
+      if (parts.length >= 2) {
+        int hour = int.parse(parts[0].trim());
+        final int minute = int.parse(parts[1].trim());
+        if (isPM && hour < 12) hour += 12;
+        if (isAM && hour == 12) hour = 0;
+        return DateTime(date.year, date.month, date.day, hour, minute);
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  bool _isLectureInProgress(TeacherLectureSession lecture, DateTime now) {
+    final start = _combineDateAndTime(lecture.sessionDate, lecture.startTime);
+    final end = _combineDateAndTime(lecture.sessionDate, lecture.endTime);
+    if (start != null && end != null) {
+      return now.isAfter(start) && now.isBefore(end);
+    }
+    final isSameDay = now.year == lecture.sessionDate.year &&
+        now.month == lecture.sessionDate.month &&
+        now.day == lecture.sessionDate.day;
+    return isSameDay && !lecture.isAttendanceRecorded;
+  }
+
+  bool _isLectureUpcoming(TeacherLectureSession lecture, DateTime now) {
+    final start = _combineDateAndTime(lecture.sessionDate, lecture.startTime);
+    if (start != null) {
+      return now.isBefore(start);
+    }
+    return lecture.sessionDate.isAfter(now);
+  }
+
+  _LectureHeroBadgeInfo _getHeroBadgeInfo(TeacherLectureSession lecture, DateTime now) {
+    if (lecture.isAttendanceRecorded) {
+      return const _LectureHeroBadgeInfo(
+        label: 'RECORDED',
+        dotColor: Color(0xFF16A34A),
+        textColor: Color(0xFF16A34A),
+        bgColor: Color(0xFFF0FDF4),
+        borderColor: Color(0xFFBBF7D0),
+      );
+    }
+    if (_isLectureInProgress(lecture, now)) {
+      return const _LectureHeroBadgeInfo(
+        label: 'NOW · IN PROGRESS',
+        dotColor: Color(0xFFDC2626),
+        textColor: Color(0xFFB91C1C),
+        bgColor: Color(0xFFFEE2E2),
+        borderColor: Color(0xFFFECACA),
+      );
+    }
+    if (_isLectureUpcoming(lecture, now)) {
+      return const _LectureHeroBadgeInfo(
+        label: 'UPCOMING',
+        dotColor: Color(0xFF2563EB),
+        textColor: Color(0xFF1D4ED8),
+        bgColor: Color(0xFFEFF6FF),
+        borderColor: Color(0xFFBFDBFE),
+      );
+    }
+    return const _LectureHeroBadgeInfo(
+      label: 'COMPLETED',
+      dotColor: Color(0xFF475569),
+      textColor: Color(0xFF475569),
+      bgColor: Color(0xFFF1F5F9),
+      borderColor: Color(0xFFE2E8F0),
+    );
+  }
+
+  // 1. Greeting Header with Date Subtitle and Cap Icon
   Widget _buildGreetingHeader() {
+    final greetingText = widget.customGreeting ?? 'Good morning, ${widget.teacherName}';
+
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -346,81 +501,253 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Welcome back, ${widget.teacherName}',
-                style: AppTypography.pageTitle,
+                greetingText,
+                style: const TextStyle(
+                  fontSize: 21,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.textNavy,
+                  letterSpacing: -0.4,
+                ),
               ),
               const SizedBox(height: 4),
-              const Text(
-                'MET Institute of Management • Faculty Portal',
-                style: TextStyle(
-                  fontSize: 12,
-                  color: AppColors.textMuted,
-                  fontWeight: FontWeight.w500,
-                ),
+              Row(
+                children: [
+                  const Icon(Icons.calendar_today_outlined, size: 13, color: AppColors.textMuted),
+                  const SizedBox(width: 5),
+                  Expanded(
+                    child: Text(
+                      _formatTodayHeader(DateTime.now()),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppColors.textMuted,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
         ),
-        PillBadge(
-          key: const Key('teacher_id_badge'),
-          label: widget.teacherIdentifier.isNotEmpty ? widget.teacherIdentifier : 'Faculty',
-          backgroundColor: AppColors.brandRedLight,
-          textColor: AppColors.brandRedDark,
-          borderColor: AppColors.brandRedBorder,
+        // Graduation cap and teacher identifier badge
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(
+                color: const Color(0xFFEFF6FF),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: const Color(0xFFDBEAFE)),
+              ),
+              child: const Icon(
+                Icons.school_outlined,
+                color: Color(0xFF3B82F6),
+                size: 20,
+              ),
+            ),
+            const SizedBox(height: 6),
+            PillBadge(
+              key: const Key('teacher_id_badge'),
+              label: widget.teacherIdentifier.isNotEmpty ? widget.teacherIdentifier : 'Faculty',
+              backgroundColor: AppColors.brandRedLight,
+              textColor: AppColors.brandRedDark,
+              borderColor: AppColors.brandRedBorder,
+            ),
+          ],
         ),
       ],
     );
   }
 
+  // 2. Current Class Hero Section ("NOW · IN PROGRESS", "UPCOMING", or "RECORDED")
+  Widget _buildCurrentClassHeroSection() {
+    if (_isLoadingLectures) {
+      return const Center(
+        child: Padding(
+          padding: EdgeInsets.all(32),
+          child: CircularProgressIndicator(
+            key: Key('teacher_lectures_loading_indicator'),
+            color: AppColors.brandRed,
+          ),
+        ),
+      );
+    }
+
+    if (_lecturesError != null) {
+      return _buildLecturesErrorCard();
+    }
+
+    if (_lectures.isEmpty) {
+      return _buildEmptyLecturesCard();
+    }
+
+    // Top active lecture session
+    final currentLecture = _lectures.first;
+    final bool isRecorded = currentLecture.isAttendanceRecorded;
+    final now = DateTime.now();
+    final badgeInfo = _getHeroBadgeInfo(currentLecture, now);
+
+    final String courseSubtitle = widget.departmentName != null && widget.departmentName!.trim().isNotEmpty
+        ? '${currentLecture.courseCode}  •  ${widget.departmentName!.trim()}'
+        : currentLecture.courseCode;
+
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Top Badges Row: Dynamic Status Badge + Room Badge
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: badgeInfo.bgColor,
+                  borderRadius: BorderRadius.circular(100),
+                  border: Border.all(color: badgeInfo.borderColor),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 6,
+                      height: 6,
+                      decoration: BoxDecoration(
+                        color: badgeInfo.dotColor,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    const SizedBox(width: 5),
+                    Text(
+                      badgeInfo.label,
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w700,
+                        color: badgeInfo.textColor,
+                        letterSpacing: 0.3,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF1F5F9),
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Text(
+                  currentLecture.room != null && currentLecture.room!.trim().isNotEmpty
+                      ? currentLecture.room!.trim()
+                      : 'Room TBA',
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFF475569),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          // Subject Title
+          Text(
+            currentLecture.courseTitle,
+            style: const TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w800,
+              color: AppColors.textNavy,
+              letterSpacing: -0.3,
+            ),
+          ),
+          const SizedBox(height: 3),
+          // Subject Code & optional department
+          Text(
+            courseSubtitle,
+            style: const TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w500,
+              color: AppColors.textMuted,
+            ),
+          ),
+          const SizedBox(height: 14),
+          // Bottom Row: Time on Left, "Mark Attendance" on Right
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Row(
+                children: [
+                  const Icon(Icons.access_time_rounded, size: 16, color: AppColors.textNavy),
+                  const SizedBox(width: 6),
+                  Text(
+                    '${currentLecture.startTime} – ${currentLecture.endTime}',
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textNavy,
+                    ),
+                  ),
+                ],
+              ),
+              ElevatedButton.icon(
+                key: Key('mark_attendance_button_${currentLecture.lectureSessionId}'),
+                icon: const Icon(Icons.how_to_reg_rounded, size: 16),
+                label: Text(
+                  isRecorded ? 'Update Attendance' : 'Mark Attendance',
+                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+                ),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.brandRed,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                  elevation: 0,
+                ),
+                onPressed: () => _openRosterScreen(currentLecture),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  // 3. Quick Action Grid (3 Cards: Assignments, Materials, Announcements)
   Widget _buildQuickActionGrid() {
-    final List<_QuickActionConfig> actions = [
-      _QuickActionConfig(
-        id: 'attendance',
-        label: 'Attendance',
-        icon: Icons.checklist_rounded,
-        iconColor: AppColors.brandRed,
-        containerBg: AppColors.brandRedLight,
-        onTap: () {
-          // Scroll or focus to lectures section
-        },
-      ),
-      _QuickActionConfig(
-        id: 'timetable',
-        label: 'Timetable',
-        icon: Icons.calendar_today_outlined,
-        iconColor: const Color(0xFF16A34A),
-        containerBg: const Color(0xFFF0FDF4),
-        onTap: () {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Timetable management will be available in future releases'),
-              duration: Duration(seconds: 1),
-            ),
-          );
-        },
-      ),
-      _QuickActionConfig(
-        id: 'assignments',
-        label: 'Assignments',
+    final actions = [
+      _ActionTileData(
         icon: Icons.assignment_outlined,
-        iconColor: const Color(0xFFCA8A04),
-        containerBg: const Color(0xFFFEFCE8),
+        label: 'Assignments',
         onTap: () {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Assignment grading portal preview'),
-              duration: Duration(seconds: 1),
-            ),
+          _showFeaturePreviewSheet(
+            'Assignments & Grading',
+            'View submissions, create coursework, and track student completion (upcoming in Batch 3).',
           );
         },
       ),
-      _QuickActionConfig(
-        id: 'signout',
-        label: 'Sign Out',
-        icon: Icons.logout_rounded,
-        iconColor: AppColors.textMuted,
-        containerBg: AppColors.canvasBg,
-        onTap: _showSignOutDialog,
+      _ActionTileData(
+        icon: Icons.file_upload_outlined,
+        label: 'Materials',
+        onTap: () {
+          _showFeaturePreviewSheet(
+            'Study Materials Portal',
+            'Upload syllabus files, lecture notes, and presentations directly to course offerings.',
+          );
+        },
+      ),
+      _ActionTileData(
+        icon: Icons.campaign_outlined,
+        label: 'Announcements',
+        onTap: () {
+          _showFeaturePreviewSheet(
+            'Announcements Hub',
+            'Broadcast department notices and lecture updates to enrolled student cohorts.',
+          );
+        },
       ),
     ];
 
@@ -430,32 +757,32 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 4),
             child: InkWell(
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(12),
               onTap: act.onTap,
               child: Container(
-                padding: const EdgeInsets.symmetric(vertical: 12),
+                padding: const EdgeInsets.symmetric(vertical: 16),
                 decoration: BoxDecoration(
                   color: AppColors.cardBg,
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: BorderRadius.circular(12),
                   border: Border.all(color: AppColors.cardBorder),
                 ),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Container(
-                      width: 36,
-                      height: 36,
+                      width: 44,
+                      height: 44,
                       decoration: BoxDecoration(
-                        color: act.containerBg,
-                        shape: BoxShape.circle,
+                        color: const Color(0xFFEFF6FF),
+                        borderRadius: BorderRadius.circular(10),
                       ),
-                      child: Icon(act.icon, size: 20, color: act.iconColor),
+                      child: Icon(act.icon, size: 22, color: const Color(0xFF2563EB)),
                     ),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: 8),
                     Text(
                       act.label,
-                      style: AppTypography.caption.copyWith(
-                        fontSize: 11,
+                      style: const TextStyle(
+                        fontSize: 12,
                         fontWeight: FontWeight.w600,
                         color: AppColors.textNavy,
                       ),
@@ -470,136 +797,350 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
     );
   }
 
-  Widget _buildLecturesSection() {
+  _ScheduleTagInfo _getScheduleTag(TeacherLectureSession lecture, int index, DateTime now) {
+    if (lecture.isAttendanceRecorded) {
+      return const _ScheduleTagInfo(
+        tag: 'RECORDED',
+        tagColor: Color(0xFF16A34A),
+        isHighlighted: false,
+      );
+    }
+    if (_isLectureInProgress(lecture, now)) {
+      return const _ScheduleTagInfo(
+        tag: 'NOW',
+        tagColor: Color(0xFFDC2626),
+        isHighlighted: true,
+      );
+    }
+    if (_isLectureUpcoming(lecture, now)) {
+      return _ScheduleTagInfo(
+        tag: index == 0 ? 'NEXT' : 'UPCOMING',
+        tagColor: AppColors.textNavy,
+        isHighlighted: false,
+      );
+    }
+    return const _ScheduleTagInfo(
+      tag: 'PAST',
+      tagColor: AppColors.textMuted,
+      isHighlighted: false,
+    );
+  }
+
+  String _getScheduleSubtitle(TeacherLectureSession lecture) {
+    final statusText = lecture.isAttendanceRecorded
+        ? 'Attendance recorded (${lecture.markedCount}/${lecture.enrolledCount})'
+        : (lecture.isCorrectionWindowExpired
+            ? 'Correction closed'
+            : 'Attendance pending (${lecture.enrolledCount} students)');
+    if (widget.departmentName != null && widget.departmentName!.trim().isNotEmpty) {
+      return '${widget.departmentName!.trim()} · $statusText';
+    }
+    return '${lecture.courseCode} · $statusText';
+  }
+
+  // 4. Today's Schedule Section with Timeline List
+  Widget _buildScheduleTimelineSection() {
+    final now = DateTime.now();
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        SectionHeader(
-          title: 'Authorized Lectures',
-          actionLabel: 'Refresh',
-          onActionTap: _loadLectures,
-        ),
-        const SizedBox(height: 10),
-        if (_isLoadingLectures)
-          const Center(
-            child: Padding(
-              padding: EdgeInsets.all(32),
-              child: CircularProgressIndicator(
-                key: Key('teacher_lectures_loading_indicator'),
-                color: AppColors.brandRed,
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            const Text(
+              "Today's Schedule",
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
+                color: AppColors.textNavy,
               ),
             ),
-          )
-        else if (_lecturesError != null)
-          _buildLecturesErrorCard()
-        else if (_lectures.isEmpty)
-          _buildEmptyLecturesCard()
-        else
-          ..._lectures.map(_buildLectureCard),
+            InkWell(
+              onTap: () {
+                widget.onScheduleTap?.call();
+              },
+              child: const Row(
+                children: [
+                  Text(
+                    'Full schedule',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFF1E3A8A),
+                    ),
+                  ),
+                  SizedBox(width: 4),
+                  Icon(Icons.arrow_forward_rounded, size: 14, color: Color(0xFF1E3A8A)),
+                ],
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        // Schedule Container
+        AppCard(
+          child: _lectures.isEmpty
+              ? const Center(
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(vertical: 24, horizontal: 16),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.event_available_outlined, size: 30, color: AppColors.textMuted),
+                        SizedBox(height: 8),
+                        Text(
+                          'No Lectures Scheduled Today',
+                          style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.textNavy),
+                        ),
+                        SizedBox(height: 4),
+                        Text(
+                          'Your authorized classes will appear here.',
+                          style: TextStyle(fontSize: 12, color: AppColors.textMuted),
+                        ),
+                      ],
+                    ),
+                  ),
+                )
+              : Column(
+                  children: List.generate(_lectures.length, (index) {
+                    final lecture = _lectures[index];
+                    final tagInfo = _getScheduleTag(lecture, index, now);
+                    final isLast = index == _lectures.length - 1;
+
+                    return Column(
+                      children: [
+                        _buildScheduleRow(
+                          tag: tagInfo.tag,
+                          tagColor: tagInfo.tagColor,
+                          time: lecture.startTime,
+                          title: lecture.courseTitle,
+                          subtitle: _getScheduleSubtitle(lecture),
+                          room: lecture.room != null && lecture.room!.trim().isNotEmpty
+                              ? lecture.room!.trim()
+                              : 'Room TBA',
+                          isHighlighted: tagInfo.isHighlighted,
+                        ),
+                        if (!isLast)
+                          const Divider(height: 16, color: AppColors.cardBorder),
+                      ],
+                    );
+                  }),
+                ),
+        ),
       ],
     );
   }
 
-  Widget _buildLectureCard(TeacherLectureSession lecture) {
-    final bool isRecorded = lecture.isAttendanceRecorded;
-
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: AppCard(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
+  Widget _buildScheduleRow({
+    required String tag,
+    required Color tagColor,
+    required String time,
+    required String title,
+    required String subtitle,
+    required String room,
+    required bool isHighlighted,
+  }) {
+    return Container(
+      padding: isHighlighted ? const EdgeInsets.all(10) : const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+      decoration: BoxDecoration(
+        color: isHighlighted ? const Color(0xFFF0F7FF) : Colors.transparent,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 70,
+            child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        lecture.courseCode,
-                        style: AppTypography.caption.copyWith(
-                          color: AppColors.brandRed,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        lecture.courseTitle,
-                        style: AppTypography.cardTitle,
-                      ),
-                    ],
+                Text(
+                  tag,
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w800,
+                    color: tagColor,
                   ),
                 ),
-                PillBadge(
-                  label: isRecorded ? 'Recorded' : 'Pending',
-                  backgroundColor: isRecorded ? AppColors.greenLight : AppColors.amberLight,
-                textColor: isRecorded ? AppColors.green : AppColors.amber,
-                borderColor: isRecorded ? AppColors.greenBorder : AppColors.amberBorder,
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          const Divider(height: 1, color: AppColors.cardBorder),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              const Icon(Icons.calendar_today_outlined, size: 14, color: AppColors.textMuted),
-              const SizedBox(width: 6),
-              Text(
-                '${lecture.sessionDate.year}-${lecture.sessionDate.month.toString().padLeft(2, '0')}-${lecture.sessionDate.day.toString().padLeft(2, '0')}',
-                style: AppTypography.caption,
-              ),
-              const SizedBox(width: 14),
-              const Icon(Icons.access_time, size: 14, color: AppColors.textMuted),
-              const SizedBox(width: 6),
-              Text(
-                '${lecture.startTime} - ${lecture.endTime}',
-                style: AppTypography.caption,
-              ),
-              if (lecture.room != null && lecture.room!.isNotEmpty) ...[
-                const SizedBox(width: 14),
-                const Icon(Icons.meeting_room_outlined, size: 14, color: AppColors.textMuted),
-                const SizedBox(width: 6),
+                const SizedBox(height: 2),
                 Text(
-                  lecture.room!,
-                  style: AppTypography.caption,
+                  time,
+                  style: const TextStyle(
+                    fontSize: 11,
+                    color: AppColors.textMuted,
+                    fontWeight: FontWeight.w500,
+                  ),
                 ),
               ],
-            ],
+            ),
           ),
-          const SizedBox(height: 12),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                isRecorded
-                    ? '${lecture.markedCount}/${lecture.enrolledCount} Marked'
-                    : '${lecture.enrolledCount} Students Enrolled',
-                style: AppTypography.caption.copyWith(fontWeight: FontWeight.w600),
-              ),
-              ElevatedButton.icon(
-                key: Key('mark_attendance_button_${lecture.lectureSessionId}'),
-                icon: Icon(
-                  isRecorded ? Icons.edit_note : Icons.checklist_rounded,
-                  size: 16,
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textNavy,
+                  ),
                 ),
-                label: Text(isRecorded ? 'Update Attendance' : 'Mark Attendance'),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.brandRed,
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                const SizedBox(height: 2),
+                Text(
+                  subtitle,
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    color: AppColors.textMuted,
+                  ),
                 ),
-                onPressed: () => _openRosterScreen(lecture),
-              ),
-            ],
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Text(
+            room,
+            style: const TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              color: AppColors.textMuted,
+            ),
           ),
         ],
       ),
-    ),
-  );
-}
+    );
+  }
+
+  // 5. Needs Attention Section
+  Widget _buildNeedsAttentionSection() {
+    // Only pending lectures within the active 7-day correction window that have unrecorded attendance
+    final pendingAttendanceLectures = _lectures
+        .where((l) => !l.isAttendanceRecorded && !l.isCorrectionWindowExpired)
+        .toList();
+
+    final int pendingCount = pendingAttendanceLectures.length;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            const Text(
+              'Needs Attention',
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
+                color: AppColors.textNavy,
+              ),
+            ),
+            PillBadge(
+              label: pendingCount == 0 ? '0 Pending' : '$pendingCount Pending',
+              backgroundColor: pendingCount == 0 ? const Color(0xFFF0FDF4) : const Color(0xFFFEE2E2),
+              textColor: pendingCount == 0 ? const Color(0xFF16A34A) : const Color(0xFF991B1B),
+              borderColor: pendingCount == 0 ? const Color(0xFFBBF7D0) : const Color(0xFFFECACA),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        if (pendingAttendanceLectures.isEmpty)
+          AppCard(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 16),
+              child: Row(
+                children: [
+                  Container(
+                    width: 38,
+                    height: 38,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF0FDF4),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: const Icon(Icons.check_circle_outline, color: Color(0xFF16A34A), size: 22),
+                  ),
+                  const SizedBox(width: 12),
+                  const Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'All Caught Up',
+                          style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: AppColors.textNavy),
+                        ),
+                        SizedBox(height: 2),
+                        Text(
+                          'No pending attendance records require your attention.',
+                          style: TextStyle(fontSize: 11.5, color: AppColors.textMuted),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          )
+        else
+          ...pendingAttendanceLectures.map((lecture) {
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: AppCard(
+                child: Row(
+                  children: [
+                    Container(
+                      width: 38,
+                      height: 38,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFEE2E2),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: const Icon(Icons.how_to_reg_outlined, color: Color(0xFFDC2626), size: 20),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Attendance pending: ${lecture.courseTitle}',
+                            style: const TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.textNavy,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            '${lecture.courseCode} · ${lecture.startTime} – ${lecture.endTime} (${lecture.enrolledCount} enrolled)',
+                            style: const TextStyle(fontSize: 11.5, color: AppColors.textMuted),
+                          ),
+                        ],
+                      ),
+                    ),
+                    ElevatedButton(
+                      key: Key('needs_attention_mark_button_${lecture.lectureSessionId}'),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.brandRed,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                        minimumSize: const Size(0, 32),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                        elevation: 0,
+                      ),
+                      onPressed: () => _openRosterScreen(lecture),
+                      child: const Text('Mark Now', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }),
+      ],
+    );
+  }
 
   Widget _buildLecturesErrorCard() {
     return AppCard(
@@ -651,10 +1192,10 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
             children: [
               const Icon(Icons.event_busy_outlined, size: 36, color: AppColors.textMuted),
               const SizedBox(height: 8),
-              Text('No Authorized Lectures', style: AppTypography.cardTitle),
+              Text('No Current Lecture', style: AppTypography.cardTitle),
               const SizedBox(height: 4),
               const Text(
-                'You currently have no scheduled lecture sessions assigned.',
+                'You currently have no scheduled lecture sessions in progress.',
                 textAlign: TextAlign.center,
                 style: AppTypography.caption,
               ),
@@ -664,99 +1205,44 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
       ),
     );
   }
-
-  Widget _buildSamplePendingTasksSection() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const SectionHeader(
-          title: 'Pending Faculty Tasks (Preview)',
-        ),
-        const SizedBox(height: 10),
-        AppCard(
-          child: Row(
-            children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: const BoxDecoration(
-                  color: Color(0xFFFEFCE8),
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(Icons.pending_actions, color: Color(0xFFCA8A04), size: 22),
-              ),
-              const SizedBox(width: 12),
-              const Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '3 Submissions Awaiting Grading',
-                      style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.textNavy),
-                    ),
-                    SizedBox(height: 2),
-                    Text(
-                      'Cloud Computing • Assignment 2 (Sample Preview)',
-                      style: TextStyle(fontSize: 12, color: AppColors.textMuted),
-                    ),
-                  ],
-                ),
-              ),
-              const Icon(Icons.chevron_right, color: AppColors.textMuted),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildSampleNoticeBanner() {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: AppColors.slateCardBg,
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: Row(
-        children: [
-          const Icon(Icons.campaign_outlined, color: Colors.white, size: 22),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Faculty Notice',
-                  style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
-                ),
-                const SizedBox(height: 2),
-                const Text(
-                  'Ensure all attendance corrections for the current academic week are finalized within the 7-day window.',
-                  style: TextStyle(color: Color(0xD9FFFFFF), fontSize: 11),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 }
 
-class _QuickActionConfig {
-  final String id;
-  final String label;
+class _ActionTileData {
   final IconData icon;
-  final Color iconColor;
-  final Color containerBg;
+  final String label;
   final VoidCallback onTap;
 
-  const _QuickActionConfig({
-    required this.id,
-    required this.label,
+  const _ActionTileData({
     required this.icon,
-    required this.iconColor,
-    required this.containerBg,
+    required this.label,
     required this.onTap,
+  });
+}
+
+class _LectureHeroBadgeInfo {
+  final String label;
+  final Color dotColor;
+  final Color textColor;
+  final Color bgColor;
+  final Color borderColor;
+
+  const _LectureHeroBadgeInfo({
+    required this.label,
+    required this.dotColor,
+    required this.textColor,
+    required this.bgColor,
+    required this.borderColor,
+  });
+}
+
+class _ScheduleTagInfo {
+  final String tag;
+  final Color tagColor;
+  final bool isHighlighted;
+
+  const _ScheduleTagInfo({
+    required this.tag,
+    required this.tagColor,
+    required this.isHighlighted,
   });
 }

@@ -26,4 +26,10 @@ public interface TeacherProfileRepository extends JpaRepository<TeacherProfile, 
            "LEFT JOIN FETCH tp.department d " +
            "WHERE tp.id = :id")
     Optional<TeacherProfile> findByIdWithDetails(@Param("id") Long id);
+
+    @Query("SELECT tp FROM TeacherProfile tp " +
+           "LEFT JOIN FETCH tp.user u " +
+           "LEFT JOIN FETCH tp.department d " +
+           "WHERE tp.user.id = :userId")
+    Optional<TeacherProfile> findByUserIdWithDetails(@Param("userId") Long userId);
 }

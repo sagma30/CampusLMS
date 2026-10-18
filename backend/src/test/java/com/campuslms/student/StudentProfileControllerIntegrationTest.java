@@ -35,6 +35,9 @@ class StudentProfileControllerIntegrationTest {
     private StudentProfileRepository studentProfileRepository;
 
     @MockBean
+    private com.campuslms.repository.TeacherProfileRepository teacherProfileRepository;
+
+    @MockBean
     private UserRepository userRepository;
 
     @MockBean
