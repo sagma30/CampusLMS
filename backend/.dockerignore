@@ -1,0 +1,22 @@
+# Build output
+target/
+
+# Local logs and scripts
+*.log
+scripts/
+
+# Version control
+.git/
+.gitignore
+.gitattributes
+
+# IDE and Editor files
+.idea/
+*.iml
+.vscode/
+.settings/
+.classpath
+.project
+
+# Windows batch files
+*.cmd
