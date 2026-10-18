@@ -36,18 +36,27 @@
 - Free/₹0 project requirement
 - Figma as visual source of truth
 - Vertical development
+- Official institute branding: MET Institute of Management
+- Internal relational primary keys: BIGINT GENERATED ALWAYS AS IDENTITY
+- Student division: nullable (future-ready; not required for initial BCA)
+- Assignment files: private local filesystem storage for the MVP, served only through authenticated and authorized endpoints
+- Initial attendance marking: within 24 hours of scheduled lecture
+- Attendance corrections: within 7 days, with teacher identity and timestamp audit information
+- Login identifiers: dual identifier support (Students log in via Student ID, Teachers via Employee ID, Admins via college email) through a single shared login interface; backend resolves role and enforces global uniqueness
+- Academic terms: separate academic-term entity modeling semester within academic year for historical enrollment and attendance association
+- Student account deletion policy: Safe permanent deletion (`DELETE /api/admin/students/{id}`) is permitted only for accounts with no linked academic records (0 enrollments, 0 attendance records, 0 assignment submissions, 0 submission histories). Any student with linked academic records cannot be deleted and must be deactivated instead to preserve historical academic integrity. Permanent deletion clears `StudentProfile`, `login_identifiers`, and the `User` account; cascade deletion of academic history is strictly prohibited.
+- Teacher-to-subject assignment policy: Administrators assign active teachers to course offerings via `course_teachers`. Course offerings support multiple assigned faculty members (one primary teacher, co-teachers). Replacing or removing an assigned teacher is permitted only when no historical lecture sessions, attendance records, or timetable entries exist for that teacher under the course offering. Any removal/replacement attempt when historical records exist is rejected with HTTP 409 Conflict to protect institutional academic history and audit trails. Zero database migrations were required as the existing schema is fully leveraged.
+- Student enrollment policy: Administrators manage student enrollments in course offerings via the existing `enrollments` table. Enrollments validate that the student profile is active, the course offering's academic term is active, the student's program matches the course's program, and the student's current academic term matches the offering's academic term (matching database trigger `fn_validate_enrollment_integrity`). Duplicate active enrollments return HTTP 409 Conflict; previously dropped enrollments are reactivated to active status. Removing an enrollment is strictly permitted only if no historical academic records depend on it (0 attendance records, 0 assignment submissions, 0 assignment submission histories for that student under that course offering); otherwise removal is strictly blocked with HTTP 409 Conflict. Zero database migrations were required as the existing schema is fully leveraged.
 
 ## Recommended but should be finalized
 - 20 MB assignment submission limit
 - JWT access/refresh strategy
-- exact attendance marking window
-- exact file storage provider
+- exact file storage path and quota structure
 - exact email OTP provider
 - exact offline cache policy
 - exact notification categories
 
 ## Open
-- Official institute name
 - Exact number of programs in MVP
 - Exact admin permissions
 - Exact class coordinator permissions

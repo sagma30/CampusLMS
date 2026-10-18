@@ -33,15 +33,18 @@ BCA:
 - Odd semesters: 1, 3, 5
 - Even semesters: 2, 4, 6
 
-The exact official institute name still needs verification because both MET and MBT have appeared in prior discussions.
+Official institute branding: MET Institute of Management.
 
 ## Roles
 - Student
 - Teacher
 - Admin
 
-One shared login system:
-login -> authenticate -> determine role -> role dashboard
+Shared authentication system:
+- Dual login identifier support: Students log in via Student ID, Teachers via Employee ID, Administrators via college email.
+- Single shared login interface where the backend resolves account and role.
+- Global uniqueness enforced across all supported login identifiers.
+- login -> authenticate -> determine role -> role dashboard
 
 No public signup.
 
@@ -76,6 +79,7 @@ A course can have multiple teachers.
 ## Academic structure
 BCA is the degree/program.
 Java Programming, Java Programming Lab, UI/UX Designing, etc. are academic courses/subjects under the program.
+Academic terms: modeled as a separate academic-term entity connecting a semester within an academic year so historical enrollments and attendance remain bound to the correct term.
 
 Theory and practical courses may be separate records.
 
@@ -92,7 +96,7 @@ Lecture data:
 - end time
 - room
 
-Building/division are not currently required.
+Building/division are not currently required (division is nullable).
 
 Class coordinator should be able to update timetable; exact scope needs final confirmation.
 
@@ -100,8 +104,8 @@ Class coordinator should be able to update timetable; exact scope needs final co
 Attendance is one of the highest-priority workflows.
 
 Teacher:
-- marks attendance
-- may correct attendance for up to 7 days
+- marks attendance within 24 hours of scheduled lecture
+- may correct attendance for up to 7 days (records teacher identity and timestamp audit trail)
 
 Admin:
 - must NOT manually edit attendance
@@ -143,7 +147,7 @@ Recommended implementation:
 REST for normal operations + WebSocket/STOMP for real-time updates.
 PostgreSQL remains source of truth.
 
-Attendance marking window duration is still an open decision.
+Attendance initial marking window: within 24 hours of the scheduled lecture.
 
 ## Assignments — critical
 Student:
@@ -343,24 +347,21 @@ Do not build the whole app in one AI prompt.
 Use Antigravity as a coding assistant, not as a replacement for understanding the architecture.
 
 ## Open decisions
-1. Official institute name: MET or MBT.
-2. Confirm exact program count.
-3. Attendance marking window.
-4. Exact admin permissions.
-5. Exact class coordinator permissions.
-6. Actual BCA timetable/sample data.
-7. Academic-year mapping.
-8. Assignment deadline timezone/late policy.
-9. Material file-size/storage limits.
-10. File-storage provider for free deployment.
-11. Email OTP delivery method that remains ₹0.
-12. Exact offline cache policy.
-13. Notification category list.
-14. Search implementation/ranking.
-15. Academic calendar source.
-16. Event registration rules.
-17. Journey verification rules.
-18. SGPA/CGPA placement.
-19. CSV import template/error handling.
-20. JWT expiry/refresh policy.
-21. Backup/recovery strategy for the selected free PostgreSQL tier.
+1. Confirm exact program count in MVP (BCA primary).
+2. Exact admin permissions.
+3. Exact class coordinator permissions.
+4. Actual BCA timetable/sample data.
+5. Assignment deadline timezone/late policy.
+6. Material file-size/storage limits.
+7. File-storage provider for free deployment (private local storage confirmed for MVP).
+8. Email OTP delivery method that remains ₹0.
+9. Exact offline cache policy.
+10. Notification category list.
+11. Search implementation/ranking.
+12. Academic calendar source.
+13. Event registration rules.
+14. Journey verification rules.
+15. SGPA/CGPA placement.
+16. CSV import template/error handling.
+17. JWT expiry/refresh policy.
+18. Backup/recovery strategy for the selected free PostgreSQL tier.

@@ -3,7 +3,7 @@ Version: 2.0 Working Draft
 Status: Requirements consolidated from user decisions; unresolved items are explicitly marked.
 
 ## 1. Product vision
-Campus LMS is a modern, student-centric academic and campus management application that puts the most important college information and actions in one place.
+Campus LMS is a modern, student-centric academic and campus management application for MET Institute of Management that puts the most important college information and actions in one place.
 
 The product should feel simpler than the current LMS:
 - fewer navigation steps
@@ -45,6 +45,9 @@ No public signup.
 ## 4. Authentication
 Required:
 - login
+- dual identifier support: Students log in via Student ID, Teachers via Employee ID, Administrators via college email
+- single shared login screen with backend account resolution and role routing
+- global identifier uniqueness enforced across all supported login identifiers
 - logout
 - change password
 - forgot password
@@ -114,12 +117,13 @@ Selecting a subject opens minimal attendance history:
 - present/absent
 
 ### 7.4 Rules
+- Teacher initial marking window: within 24 hours of scheduled lecture.
 - Teacher correction window: 7 days.
+- Attendance corrections record teacher identity and timestamp audit information.
 - Admin cannot manually edit attendance.
 - Student cannot edit attendance.
 - Attendance percentages are derived, not trusted from client input.
 - <=75% shows an attendance warning; exact policy wording must be verified.
-- Attendance marking window duration is still OPEN.
 
 ### 7.5 Real-time requirement
 The student must not have to manually refresh after the teacher saves attendance.
@@ -135,6 +139,8 @@ Reliability rule:
 
 ## 8. Courses
 Courses are academic units under programs/degrees.
+
+Academic structure organizes subjects under distinct academic terms (semester within an academic year), ensuring historical enrollments and attendance remain bound to their specific term.
 
 Examples:
 - Java Programming
@@ -432,13 +438,10 @@ A feature is complete only when:
 - documentation is updated
 
 ## 26. Known open decisions
-- official institute name
 - exact program count
-- attendance marking window
 - exact admin permissions
 - class coordinator permissions
 - actual BCA timetable
-- academic-year structure
 - assignment late policy
 - material storage/file limits
 - free file storage provider
