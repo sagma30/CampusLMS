@@ -1,0 +1,39 @@
+package com.campuslms.dto.assignment;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+
+public record StudentAssignmentDetailResponse(
+        Long assignmentId,
+        Long courseOfferingId,
+        String courseCode,
+        String courseTitle,
+        String termName,
+        String programName,
+        String semesterName,
+        Integer unitNumber,
+        String unitTitle,
+        String title,
+        String description,
+        Instant deadline,
+        BigDecimal maxScore,
+        String teacherName,
+        boolean hasReferenceFile,
+        String referenceFileName,
+        Long referenceFileSizeBytes,
+        String referenceMimeType,
+        String status,
+        boolean isLate,
+        Long submissionId,
+        Instant submittedAt,
+        String submissionFileName,
+        Long submissionFileSizeBytes,
+        String submissionMimeType,
+        Long submissionVersion,
+        String studentNote,
+        Instant reviewedAt,
+        BigDecimal score,
+        String feedback,
+        int historyCount,
+        boolean canSubmitOrReplace
+) {}

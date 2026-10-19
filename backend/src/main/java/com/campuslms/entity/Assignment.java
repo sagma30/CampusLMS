@@ -32,6 +32,22 @@ public class Assignment {
     @Column(name = "max_score", precision = 5, scale = 2)
     private BigDecimal maxScore;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "curriculum_unit_id")
+    private CurriculumUnit curriculumUnit;
+
+    @Column(name = "reference_file_path", length = 500)
+    private String referenceFilePath;
+
+    @Column(name = "reference_file_name", length = 255)
+    private String referenceFileName;
+
+    @Column(name = "reference_file_size_bytes")
+    private Long referenceFileSizeBytes;
+
+    @Column(name = "reference_mime_type", length = 100)
+    private String referenceMimeType;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt = Instant.now();
 
@@ -60,6 +76,21 @@ public class Assignment {
 
     public BigDecimal getMaxScore() { return maxScore; }
     public void setMaxScore(BigDecimal maxScore) { this.maxScore = maxScore; }
+
+    public CurriculumUnit getCurriculumUnit() { return curriculumUnit; }
+    public void setCurriculumUnit(CurriculumUnit curriculumUnit) { this.curriculumUnit = curriculumUnit; }
+
+    public String getReferenceFilePath() { return referenceFilePath; }
+    public void setReferenceFilePath(String referenceFilePath) { this.referenceFilePath = referenceFilePath; }
+
+    public String getReferenceFileName() { return referenceFileName; }
+    public void setReferenceFileName(String referenceFileName) { this.referenceFileName = referenceFileName; }
+
+    public Long getReferenceFileSizeBytes() { return referenceFileSizeBytes; }
+    public void setReferenceFileSizeBytes(Long referenceFileSizeBytes) { this.referenceFileSizeBytes = referenceFileSizeBytes; }
+
+    public String getReferenceMimeType() { return referenceMimeType; }
+    public void setReferenceMimeType(String referenceMimeType) { this.referenceMimeType = referenceMimeType; }
 
     public Instant getCreatedAt() { return createdAt; }
     public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }

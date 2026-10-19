@@ -1,6 +1,7 @@
 package com.campuslms.entity;
 
 import jakarta.persistence.*;
+import java.math.BigDecimal;
 import java.time.Instant;
 
 @Entity
@@ -40,6 +41,22 @@ public class AssignmentSubmission {
     @Column(nullable = false)
     private Long version = 0L;
 
+    @Column(name = "student_note", columnDefinition = "TEXT")
+    private String studentNote;
+
+    @Column(name = "reviewed_at")
+    private Instant reviewedAt;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "reviewed_by_teacher_id")
+    private TeacherProfile reviewedByTeacher;
+
+    @Column(name = "score", precision = 5, scale = 2)
+    private BigDecimal score;
+
+    @Column(name = "feedback", columnDefinition = "TEXT")
+    private String feedback;
+
     public AssignmentSubmission() {}
 
     public Long getId() { return id; }
@@ -68,4 +85,19 @@ public class AssignmentSubmission {
 
     public Long getVersion() { return version; }
     public void setVersion(Long version) { this.version = version; }
+
+    public String getStudentNote() { return studentNote; }
+    public void setStudentNote(String studentNote) { this.studentNote = studentNote; }
+
+    public Instant getReviewedAt() { return reviewedAt; }
+    public void setReviewedAt(Instant reviewedAt) { this.reviewedAt = reviewedAt; }
+
+    public TeacherProfile getReviewedByTeacher() { return reviewedByTeacher; }
+    public void setReviewedByTeacher(TeacherProfile reviewedByTeacher) { this.reviewedByTeacher = reviewedByTeacher; }
+
+    public BigDecimal getScore() { return score; }
+    public void setScore(BigDecimal score) { this.score = score; }
+
+    public String getFeedback() { return feedback; }
+    public void setFeedback(String feedback) { this.feedback = feedback; }
 }

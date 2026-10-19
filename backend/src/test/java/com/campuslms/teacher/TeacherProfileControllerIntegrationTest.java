@@ -60,6 +60,9 @@ class TeacherProfileControllerIntegrationTest {
     @MockBean
     private com.campuslms.service.StudentCourseService studentCourseService;
 
+    @MockBean
+    private com.campuslms.service.TeacherAssignmentService teacherAssignmentService;
+
     private User teacherUser1;
     private User teacherUser2;
     private User studentUser;

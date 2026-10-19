@@ -6,6 +6,9 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.util.List;
+import java.util.Optional;
+
 @Repository
 public interface AssignmentSubmissionHistoryRepository extends JpaRepository<AssignmentSubmissionHistory, Long> {
     boolean existsByStudentProfileId(Long studentProfileId);
@@ -16,5 +19,16 @@ public interface AssignmentSubmissionHistoryRepository extends JpaRepository<Ass
     boolean existsByCourseOfferingIdAndStudentProfileId(
             @Param("courseOfferingId") Long courseOfferingId,
             @Param("studentProfileId") Long studentProfileId
+    );
+
+    List<AssignmentSubmissionHistory> findByAssignmentIdAndStudentProfileIdOrderByReplacedAtDesc(
+            Long assignmentId,
+            Long studentProfileId
+    );
+
+    Optional<AssignmentSubmissionHistory> findByIdAndAssignmentIdAndStudentProfileId(
+            Long id,
+            Long assignmentId,
+            Long studentProfileId
     );
 }
