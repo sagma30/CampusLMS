@@ -243,6 +243,7 @@ void main() {
           home: AssignmentDetailScreen(
             assignment: freshPending!,
             repository: repo,
+            availableFiles: DemoPickableFile.sampleFiles,
           ),
         ),
       );

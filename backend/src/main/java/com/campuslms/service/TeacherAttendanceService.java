@@ -23,6 +23,7 @@ public class TeacherAttendanceService {
     private final StudentProfileRepository studentProfileRepository;
     private final AttendanceRecordRepository attendanceRecordRepository;
     private final AttendanceAuditLogRepository attendanceAuditLogRepository;
+    private final CourseOfferingRepository courseOfferingRepository;
 
     public TeacherAttendanceService(
             TeacherProfileRepository teacherProfileRepository,
@@ -31,7 +32,8 @@ public class TeacherAttendanceService {
             EnrollmentRepository enrollmentRepository,
             StudentProfileRepository studentProfileRepository,
             AttendanceRecordRepository attendanceRecordRepository,
-            AttendanceAuditLogRepository attendanceAuditLogRepository
+            AttendanceAuditLogRepository attendanceAuditLogRepository,
+            CourseOfferingRepository courseOfferingRepository
     ) {
         this.teacherProfileRepository = teacherProfileRepository;
         this.lectureSessionRepository = lectureSessionRepository;
@@ -40,6 +42,7 @@ public class TeacherAttendanceService {
         this.studentProfileRepository = studentProfileRepository;
         this.attendanceRecordRepository = attendanceRecordRepository;
         this.attendanceAuditLogRepository = attendanceAuditLogRepository;
+        this.courseOfferingRepository = courseOfferingRepository;
     }
 
     @Transactional(readOnly = true)
@@ -124,12 +127,121 @@ public class TeacherAttendanceService {
         );
     }
 
+    @Transactional(readOnly = true)
+    public List<TeacherCourseOptionResponse> getAssignedCourseOfferings(Long userId) {
+        TeacherProfile teacher = getAuthorizedTeacher(userId);
+        List<CourseTeacher> assignments = courseTeacherRepository.findWithDetailsByTeacherProfileId(teacher.getId());
+
+        return assignments.stream().map(ct -> {
+            CourseOffering offering = ct.getCourseOffering();
+            String courseCode = (offering != null && offering.getCourse() != null)
+                    ? offering.getCourse().getCode() : "";
+            String courseTitle = (offering != null && offering.getCourse() != null)
+                    ? offering.getCourse().getName() : "";
+            AcademicTerm term = offering != null ? offering.getAcademicTerm() : null;
+            String year = (term != null && term.getAcademicYear() != null) ? term.getAcademicYear().getName() : "";
+            String sem = (term != null && term.getSemester() != null) ? "Sem " + term.getSemester().getSemesterNumber() : "";
+            String termName = (year + " " + sem).trim();
+
+            int enrolledCount = offering != null
+                    ? (int) enrollmentRepository.countByCourseOfferingIdAndStatus(offering.getId(), "ACTIVE")
+                    : 0;
+
+            return new TeacherCourseOptionResponse(
+                    offering != null ? offering.getId() : null,
+                    courseCode,
+                    courseTitle,
+                    termName,
+                    enrolledCount
+            );
+        }).collect(Collectors.toList());
+    }
+
+    @Transactional
+    public TeacherLectureItemResponse createLectureSession(Long userId, CreateLectureSessionRequest request) {
+        TeacherProfile teacher = getAuthorizedTeacher(userId);
+        Long offeringId = request.getCourseOfferingId();
+
+        boolean isAssigned = courseTeacherRepository.existsByCourseOfferingIdAndTeacherProfileId(
+                offeringId, teacher.getId()
+        );
+        if (!isAssigned) {
+            throw new AccessDeniedException("Teacher is not authorized to create lecture sessions for this course offering");
+        }
+
+        if (request.getStartTime() == null || request.getEndTime() == null || !request.getStartTime().isBefore(request.getEndTime())) {
+            throw new IllegalArgumentException("Start time must be before end time");
+        }
+
+        if (request.getSessionDate() == null) {
+            throw new IllegalArgumentException("Session date cannot be null");
+        }
+
+        CourseOffering offering = courseOfferingRepository.findById(offeringId)
+                .orElseThrow(() -> new IllegalArgumentException("Course offering not found with ID: " + offeringId));
+
+        // Concurrency / Duplicate check on same course offering, teacher, and date
+        List<LectureSession> existingOnDate = lectureSessionRepository.findByCourseOfferingIdAndTeacherProfileIdAndSessionDate(
+                offeringId, teacher.getId(), request.getSessionDate()
+        );
+        boolean hasOverlap = existingOnDate.stream().anyMatch(s ->
+                !"CANCELLED".equalsIgnoreCase(s.getStatus()) &&
+                (request.getStartTime().equals(s.getStartTime()) ||
+                 (request.getStartTime().isBefore(s.getEndTime()) && request.getEndTime().isAfter(s.getStartTime())))
+        );
+        if (hasOverlap) {
+            throw new IllegalStateException("A lecture session already exists for this course offering overlapping with the specified time slot.");
+        }
+
+        LectureSession session = new LectureSession();
+        session.setCourseOffering(offering);
+        session.setTeacherProfile(teacher);
+        session.setSessionDate(request.getSessionDate());
+        session.setStartTime(request.getStartTime());
+        session.setEndTime(request.getEndTime());
+        session.setStatus("SCHEDULED");
+
+        LectureSession saved = lectureSessionRepository.save(session);
+
+        int enrolledCount = (int) enrollmentRepository.countByCourseOfferingIdAndStatus(offeringId, "ACTIVE");
+        String courseCode = offering.getCourse() != null ? offering.getCourse().getCode() : "";
+        String courseTitle = offering.getCourse() != null ? offering.getCourse().getName() : "";
+
+        return new TeacherLectureItemResponse(
+                saved.getId(),
+                offeringId,
+                courseCode,
+                courseTitle,
+                saved.getSessionDate(),
+                saved.getStartTime(),
+                saved.getEndTime(),
+                saved.getStatus(),
+                null,
+                enrolledCount,
+                0
+        );
+    }
+
     @Transactional
     public AttendanceRecordResponse recordAttendance(Long userId, Long lectureSessionId, RecordAttendanceRequest request) {
         TeacherProfile teacher = getAuthorizedTeacher(userId);
         LectureSession lectureSession = getAuthorizedLectureSession(teacher, lectureSessionId);
 
         Long courseOfferingId = lectureSession.getCourseOffering().getId();
+
+        // Enforce complete roster submission for actively enrolled students
+        List<Enrollment> activeEnrollments = enrollmentRepository.findByCourseOfferingIdAndStatus(courseOfferingId, "ACTIVE");
+        if (!activeEnrollments.isEmpty()) {
+            Set<Long> activeStudentIds = activeEnrollments.stream()
+                    .map(e -> e.getStudentProfile().getId())
+                    .collect(Collectors.toSet());
+            Set<Long> submittedStudentIds = (request.getRecords() != null)
+                    ? request.getRecords().stream().map(AttendanceItem::getStudentProfileId).collect(Collectors.toSet())
+                    : Collections.emptySet();
+            if (!submittedStudentIds.containsAll(activeStudentIds)) {
+                throw new IllegalArgumentException("Incomplete roster submission. Attendance must be marked for all actively enrolled students.");
+            }
+        }
 
         ZoneId zone = ZoneId.of("Asia/Kolkata");
         ZonedDateTime lectureStart = ZonedDateTime.of(
@@ -197,6 +309,15 @@ public class TeacherAttendanceService {
             } else {
                 absentCount++;
             }
+        }
+
+        // Atomically transition SCHEDULED session to CONDUCTED upon recording attendance
+        if (!"CONDUCTED".equalsIgnoreCase(lectureSession.getStatus())) {
+            lectureSession.setStatus("CONDUCTED");
+            if (lectureSession.getConductedAt() == null) {
+                lectureSession.setConductedAt(Instant.now());
+            }
+            lectureSessionRepository.save(lectureSession);
         }
 
         return new AttendanceRecordResponse(

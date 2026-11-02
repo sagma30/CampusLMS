@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:frontend/src/core/network/api_exceptions.dart';
 import 'package:frontend/src/core/theme/app_colors.dart';
 import 'package:frontend/src/core/theme/app_typography.dart';
 import 'package:frontend/src/features/assignments/assignment_detail_screen.dart';
@@ -81,8 +82,17 @@ class _CourseAssignmentsListScreenState
       }
     } catch (e) {
       if (mounted) {
+        final String message;
+        if (e is ApiException) {
+          message = e.message;
+        } else {
+          message = e
+              .toString()
+              .replaceFirst(RegExp(r'^[A-Za-z_]+Exception:\s*'), '')
+              .replaceFirst(RegExp(r'^Exception:\s*'), '');
+        }
         setState(() {
-          _errorMessage = e.toString().replaceFirst('Exception: ', '');
+          _errorMessage = message;
           _isLoading = false;
         });
       }
@@ -455,14 +465,17 @@ class _CourseAssignmentsListScreenState
             ],
           ),
         ),
-        const SizedBox(width: 8),
-        const PillBadge(
-          label: 'Demo Fixtures',
-          backgroundColor: Color(0xFFFEF3C7),
-          textColor: Color(0xFF92400E),
-          borderColor: Color(0xFFFDE68A),
-          fontSize: 10,
-        ),
+        if (widget.repository is MockAssignmentsRepository ||
+            _assignments.any((a) => a.isDemonstrationData)) ...[
+          const SizedBox(width: 8),
+          const PillBadge(
+            label: 'Demo Fixtures',
+            backgroundColor: Color(0xFFFEF3C7),
+            textColor: Color(0xFF92400E),
+            borderColor: Color(0xFFFDE68A),
+            fontSize: 10,
+          ),
+        ],
       ],
     );
   }

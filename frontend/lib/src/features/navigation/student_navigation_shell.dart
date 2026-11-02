@@ -3,6 +3,7 @@ import 'package:frontend/src/core/network/api_exceptions.dart';
 import 'package:frontend/src/core/theme/app_colors.dart';
 import 'package:frontend/src/features/assignments/assignment_detail_screen.dart';
 import 'package:frontend/src/features/assignments/course_assignments_list_screen.dart';
+import 'package:frontend/src/features/assignments/models/assignment_models.dart';
 import 'package:frontend/src/features/assignments/repositories/assignments_repository.dart';
 import 'package:frontend/src/features/attendance/attendance_overview_screen.dart';
 import 'package:frontend/src/features/attendance/models/attendance_models.dart';
@@ -57,6 +58,11 @@ class _StudentNavigationShellState extends State<StudentNavigationShell> {
   bool _isAttendanceLoading = false;
   String? _attendanceErrorMessage;
   AttendanceOverviewData? _liveAttendance;
+  bool _isAssignmentsLoading = false;
+  String? _assignmentsErrorMessage;
+  List<AssignmentItem>? _liveAssignments;
+  AssignmentSummaryData? _dashboardAssignment;
+  int _pendingAssignmentsCount = 0;
 
   @override
   void initState() {
@@ -67,8 +73,25 @@ class _StudentNavigationShellState extends State<StudentNavigationShell> {
         _liveProfile = mock.customProfile ?? MockStudentProfileRepository.defaultMockProfile;
       }
     }
+    if (widget.assignmentsRepository is MockAssignmentsRepository) {
+      final mock = widget.assignmentsRepository as MockAssignmentsRepository;
+      if (!mock.shouldSimulateError && mock.simulatedDelay == Duration.zero) {
+        final all = mock.initialAssignments ?? MockAssignmentsRepository.defaultMockAssignments;
+        final now = DateTime.now();
+        final pending = all
+            .where((a) => a.getStatus(now) == AssignmentStatus.pending)
+            .toList()
+          ..sort((a, b) => a.deadline.compareTo(b.deadline));
+        _liveAssignments = all;
+        _dashboardAssignment = pending.isNotEmpty
+            ? AssignmentSummaryData.fromAssignmentItem(pending.first, now: now)
+            : null;
+        _pendingAssignmentsCount = pending.length;
+      }
+    }
     _loadDashboardProfile();
     _loadDashboardAttendance();
+    _loadDashboardAssignments();
   }
 
   @override
@@ -81,6 +104,10 @@ class _StudentNavigationShellState extends State<StudentNavigationShell> {
     if (oldWidget.currentStudentId != widget.currentStudentId ||
         oldWidget.attendanceRepository != widget.attendanceRepository) {
       _loadDashboardAttendance();
+    }
+    if (oldWidget.currentStudentId != widget.currentStudentId ||
+        oldWidget.assignmentsRepository != widget.assignmentsRepository) {
+      _loadDashboardAssignments();
     }
   }
 
@@ -154,6 +181,52 @@ class _StudentNavigationShellState extends State<StudentNavigationShell> {
         _attendanceErrorMessage = cleanMessage.trim().isNotEmpty
             ? cleanMessage.trim()
             : 'Unable to load attendance overview';
+      });
+    }
+  }
+
+  Future<void> _loadDashboardAssignments() async {
+    setState(() {
+      _isAssignmentsLoading = true;
+      _assignmentsErrorMessage = null;
+    });
+
+    try {
+      final assignments = await widget.assignmentsRepository.getAssignmentsOverview();
+      if (!mounted) return;
+
+      final now = DateTime.now();
+      final pendingList = assignments
+          .where((a) => a.getStatus(now) == AssignmentStatus.pending)
+          .toList()
+        ..sort((a, b) => a.deadline.compareTo(b.deadline));
+
+      setState(() {
+        _liveAssignments = assignments;
+        _dashboardAssignment = pendingList.isNotEmpty
+            ? AssignmentSummaryData.fromAssignmentItem(pendingList.first, now: now)
+            : null;
+        _pendingAssignmentsCount = pendingList.length;
+        _isAssignmentsLoading = false;
+        _assignmentsErrorMessage = null;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      final String cleanMessage;
+      if (e is ApiException) {
+        cleanMessage = e.message;
+      } else {
+        cleanMessage = e
+            .toString()
+            .replaceFirst(RegExp(r'^[A-Za-z_]+Exception:\s*'), '')
+            .replaceFirst(RegExp(r'^Exception:\s*'), '');
+      }
+
+      setState(() {
+        _isAssignmentsLoading = false;
+        _assignmentsErrorMessage = cleanMessage.trim().isNotEmpty
+            ? cleanMessage.trim()
+            : 'Unable to load assignments';
       });
     }
   }
@@ -439,7 +512,17 @@ class _StudentNavigationShellState extends State<StudentNavigationShell> {
   }
 
   Future<void> _handleUpcomingAssignmentSubmitTap() async {
-    final targetId = MockStudentDashboardData.assignment.assignmentId ?? 'asgn-uiux-1';
+    final targetId = _dashboardAssignment?.assignmentId;
+    if (targetId == null || targetId.isEmpty) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Assignment details are not currently available.'),
+          duration: Duration(seconds: 2),
+        ),
+      );
+      return;
+    }
     try {
       final assignment = await widget.assignmentsRepository.getAssignmentDetails(
         assignmentId: targetId,
@@ -599,6 +682,12 @@ class _StudentNavigationShellState extends State<StudentNavigationShell> {
             attendanceErrorMessage:
                 _liveAttendance == null ? _attendanceErrorMessage : null,
             onAttendanceRetry: _loadDashboardAttendance,
+            assignment: _dashboardAssignment,
+            isAssignmentLoading: _isAssignmentsLoading && _liveAssignments == null,
+            assignmentErrorMessage:
+                _liveAssignments == null ? _assignmentsErrorMessage : null,
+            onAssignmentRetry: _loadDashboardAssignments,
+            pendingAssignmentsCount: _pendingAssignmentsCount,
             onQuickActionTap: (actionId) {
               if (actionId == 'courses') {
                 setState(() {
@@ -622,6 +711,7 @@ class _StudentNavigationShellState extends State<StudentNavigationShell> {
           MyCoursesScreen(
             studentId: widget.currentStudentId,
             repository: widget.coursesRepository,
+            assignmentsRepository: widget.assignmentsRepository,
           ),
           _buildPlaceholderTab(
             key: const Key('events_tab_placeholder'),

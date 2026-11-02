@@ -1,8 +1,10 @@
 package com.campuslms.controller;
 
 import com.campuslms.dto.attendance.AttendanceRecordResponse;
+import com.campuslms.dto.attendance.CreateLectureSessionRequest;
 import com.campuslms.dto.attendance.LectureRosterResponse;
 import com.campuslms.dto.attendance.RecordAttendanceRequest;
+import com.campuslms.dto.attendance.TeacherCourseOptionResponse;
 import com.campuslms.dto.attendance.TeacherLectureItemResponse;
 import com.campuslms.security.UserPrincipal;
 import com.campuslms.service.TeacherAttendanceService;
@@ -35,6 +37,25 @@ public class TeacherAttendanceController {
     ) {
         List<TeacherLectureItemResponse> response = teacherAttendanceService.getAuthorizedLectures(principal.getUserId());
         return ResponseEntity.ok(response);
+    }
+
+    @GetMapping("/assigned-courses")
+    public ResponseEntity<List<TeacherCourseOptionResponse>> getAssignedCourseOfferings(
+            @AuthenticationPrincipal UserPrincipal principal
+    ) {
+        List<TeacherCourseOptionResponse> response = teacherAttendanceService.getAssignedCourseOfferings(principal.getUserId());
+        return ResponseEntity.ok(response);
+    }
+
+    @PostMapping
+    public ResponseEntity<TeacherLectureItemResponse> createLectureSession(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @Valid @RequestBody CreateLectureSessionRequest request
+    ) {
+        TeacherLectureItemResponse response = teacherAttendanceService.createLectureSession(
+                principal.getUserId(), request
+        );
+        return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
     @GetMapping("/{lectureSessionId}/roster")

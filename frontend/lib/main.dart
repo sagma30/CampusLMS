@@ -14,6 +14,8 @@ import 'package:frontend/src/features/admin/repositories/admin_student_repositor
 import 'package:frontend/src/features/admin/repositories/admin_teacher_repository.dart';
 import 'package:frontend/src/features/admin/screens/admin_dashboard_screen.dart';
 import 'package:frontend/src/features/navigation/teacher_navigation_shell.dart';
+import 'package:frontend/src/features/assignments/repositories/assignments_repository.dart';
+import 'package:frontend/src/features/assignments/repositories/teacher_assignments_repository.dart';
 import 'package:frontend/src/features/courses/repositories/courses_repository.dart';
 import 'package:frontend/src/features/navigation/student_navigation_shell.dart';
 import 'package:frontend/src/features/profile/repositories/student_profile_repository.dart';
@@ -71,6 +73,10 @@ class CampusLmsApp extends StatelessWidget {
                         apiClient: authService.apiClient,
                         tokenStorage: authService.tokenStorage,
                       ),
+                      assignmentsRepository: HttpAssignmentsRepository(
+                        apiClient: authService.apiClient,
+                        tokenStorage: authService.tokenStorage,
+                      ),
                       onSignOut: () {
                         authService.logout();
                         Navigator.of(context).pop();
@@ -87,6 +93,10 @@ class CampusLmsApp extends StatelessWidget {
                     builder: (_) => TeacherNavigationShell(
                       teacherIdentifier: teacherId,
                       attendanceRepository: HttpTeacherAttendanceRepository(
+                        apiClient: authService.apiClient,
+                        tokenStorage: authService.tokenStorage,
+                      ),
+                      assignmentsRepository: HttpTeacherAssignmentsRepository(
                         apiClient: authService.apiClient,
                         tokenStorage: authService.tokenStorage,
                       ),

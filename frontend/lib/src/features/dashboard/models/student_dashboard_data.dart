@@ -1,3 +1,4 @@
+import 'package:frontend/src/features/assignments/models/assignment_models.dart';
 import 'package:frontend/src/features/attendance/models/attendance_models.dart';
 
 // Data models for Student Dashboard.
@@ -126,6 +127,80 @@ class AssignmentSummaryData {
     this.courseCode,
     this.courseTitle,
   });
+
+  /// Maps an authoritative [AssignmentItem] into the dashboard assignment card representation.
+  factory AssignmentSummaryData.fromAssignmentItem(
+    AssignmentItem item, {
+    DateTime? now,
+  }) {
+    final ref = now ?? DateTime.now();
+    final courseHeader = item.courseTitle.isNotEmpty && item.courseCode.isNotEmpty
+        ? '${item.courseTitle.toUpperCase()} • ${item.courseCode.toUpperCase()}'
+        : (item.courseCode.isNotEmpty
+            ? item.courseCode.toUpperCase()
+            : (item.courseTitle.isNotEmpty ? item.courseTitle.toUpperCase() : 'ASSIGNMENT'));
+
+    final diff = item.deadline.difference(ref);
+    final isSameDay = item.deadline.year == ref.year &&
+        item.deadline.month == ref.month &&
+        item.deadline.day == ref.day;
+    final tomorrow = ref.add(const Duration(days: 1));
+    final isTomorrow = item.deadline.year == tomorrow.year &&
+        item.deadline.month == tomorrow.month &&
+        item.deadline.day == tomorrow.day;
+
+    final String dueBadge;
+    if (item.isPastDeadline(ref)) {
+      dueBadge = 'Overdue';
+    } else if (isSameDay) {
+      dueBadge = 'Due Today';
+    } else if (isTomorrow) {
+      dueBadge = 'Due Tomorrow';
+    } else {
+      final days = diff.inDays > 0 ? diff.inDays : 1;
+      dueBadge = 'Due in ${days}d';
+    }
+
+    return AssignmentSummaryData(
+      courseHeader: courseHeader,
+      dueBadge: dueBadge,
+      title: item.title,
+      description: item.description,
+      deadlineText: formatDeadlineText(item.deadline, ref),
+      assignmentId: item.id,
+      courseOfferingId: item.courseOfferingId,
+      courseCode: item.courseCode,
+      courseTitle: item.courseTitle,
+    );
+  }
+
+  static String formatDeadlineText(DateTime deadline, [DateTime? now]) {
+    final ref = now ?? DateTime.now();
+    final hour = deadline.hour;
+    final minute = deadline.minute.toString().padLeft(2, '0');
+    final period = hour >= 12 ? 'PM' : 'AM';
+    final displayHour = hour == 0 ? 12 : (hour > 12 ? hour - 12 : hour);
+    final timeStr = '$displayHour:$minute $period';
+
+    final isSameDay = deadline.year == ref.year &&
+        deadline.month == ref.month &&
+        deadline.day == ref.day;
+    final tomorrow = ref.add(const Duration(days: 1));
+    final isTomorrow = deadline.year == tomorrow.year &&
+        deadline.month == tomorrow.month &&
+        deadline.day == tomorrow.day;
+
+    if (isSameDay || isTomorrow) {
+      return timeStr;
+    }
+
+    const months = [
+      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
+    ];
+    final monthStr = months[deadline.month - 1];
+    return '${deadline.day} $monthStr · $timeStr';
+  }
 }
 
 class NoticeData {

@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:frontend/src/core/network/api_exceptions.dart';
+import 'package:frontend/src/core/services/document_picker_service.dart';
+import 'package:frontend/src/core/services/file_download_service.dart';
 import 'package:frontend/src/core/theme/app_colors.dart';
 import 'package:frontend/src/core/theme/app_typography.dart';
 import 'package:frontend/src/features/assignments/assignment_submit_screen.dart';
@@ -14,12 +17,18 @@ class AssignmentDetailScreen extends StatefulWidget {
   final AssignmentItem assignment;
   final AssignmentsRepository repository;
   final VoidCallback? onSubmitTap;
+  final List<DemoPickableFile>? availableFiles;
+  final DocumentPickerService documentPicker;
+  final FileDownloadService fileDownloadService;
 
   const AssignmentDetailScreen({
     super.key,
     required this.assignment,
     this.repository = const MockAssignmentsRepository(),
     this.onSubmitTap,
+    this.availableFiles,
+    this.documentPicker = const NativeDocumentPickerService(),
+    this.fileDownloadService = const PlatformFileDownloadService(),
   });
 
   @override
@@ -28,11 +37,46 @@ class AssignmentDetailScreen extends StatefulWidget {
 
 class _AssignmentDetailScreenState extends State<AssignmentDetailScreen> {
   late AssignmentItem _assignment;
+  bool _isDownloadingReference = false;
+  bool _isDownloadingSubmission = false;
+  final Set<int> _downloadingHistoryIds = {};
+  List<StudentSubmissionHistoryItem> _historyList = [];
 
   @override
   void initState() {
     super.initState();
     _assignment = widget.assignment;
+    _refreshAssignmentDetails();
+  }
+
+  Future<void> _refreshAssignmentDetails() async {
+    try {
+      final updated = await widget.repository.getAssignmentDetails(
+        assignmentId: _assignment.id,
+      );
+      if (updated != null && mounted) {
+        setState(() {
+          _assignment = updated;
+        });
+      }
+    } catch (_) {
+      // Retain existing _assignment if detail refresh fails or is offline
+    }
+
+    if (_assignment.submission != null) {
+      try {
+        final history = await widget.repository.getSubmissionHistory(
+          assignmentId: _assignment.id,
+        );
+        if (mounted) {
+          setState(() {
+            _historyList = history;
+          });
+        }
+      } catch (_) {
+        // History is optional or may not be present
+      }
+    }
   }
 
   String _formatTime(DateTime dateTime) {
@@ -90,6 +134,8 @@ class _AssignmentDetailScreenState extends State<AssignmentDetailScreen> {
         builder: (_) => AssignmentSubmitScreen(
           assignment: _assignment,
           repository: widget.repository,
+          availableFiles: widget.availableFiles,
+          documentPicker: widget.documentPicker,
         ),
       ),
     );
@@ -117,6 +163,194 @@ class _AssignmentDetailScreenState extends State<AssignmentDetailScreen> {
         );
       }
     }
+  }
+
+  Future<void> _handleDownloadReferenceFile() async {
+    if (_isDownloadingReference) return;
+    setState(() => _isDownloadingReference = true);
+
+    try {
+      final downloaded = await widget.repository.downloadReferenceFile(
+        assignmentId: _assignment.id,
+      );
+      final filename = downloaded.fileName ??
+          _assignment.referenceAttachmentName ??
+          'Reference_Assignment_${_assignment.id}.pdf';
+      final savedPath = await widget.fileDownloadService.saveFile(
+        fileName: filename,
+        bytes: downloaded.bytes,
+        mimeType: downloaded.contentType ?? 'application/pdf',
+      );
+
+      if (!mounted) return;
+      if (savedPath != null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            key: const Key('download_reference_file_success_snackbar'),
+            content: Text('Downloaded: $filename'),
+            backgroundColor: AppColors.green,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    } on UnauthorizedException {
+      _showReferenceDownloadError('Session expired. Please sign in again.');
+    } on NotFoundException {
+      _showReferenceDownloadError('Reference file not found on server.');
+    } on ApiException catch (e) {
+      _showReferenceDownloadError(e.message);
+    } catch (e) {
+      _showReferenceDownloadError(
+          'Failed to download reference attachment: ${e.toString()}');
+    } finally {
+      if (mounted) {
+        setState(() => _isDownloadingReference = false);
+      }
+    }
+  }
+
+  void _showReferenceDownloadError(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        key: const Key('download_reference_file_error_snackbar'),
+        content: Text(message),
+        backgroundColor: AppColors.red,
+        behavior: SnackBarBehavior.floating,
+        action: SnackBarAction(
+          label: 'Retry',
+          textColor: Colors.white,
+          onPressed: _handleDownloadReferenceFile,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _handleDownloadSubmissionFile() async {
+    if (_isDownloadingSubmission || _assignment.submission == null) return;
+    setState(() => _isDownloadingSubmission = true);
+
+    try {
+      final downloaded = await widget.repository.downloadSubmissionFile(
+        assignmentId: _assignment.id,
+      );
+      final filename =
+          downloaded.fileName ?? _assignment.submission!.fileName;
+      final savedPath = await widget.fileDownloadService.saveFile(
+        fileName: filename,
+        bytes: downloaded.bytes,
+        mimeType: downloaded.contentType ?? _assignment.submission!.mimeType,
+      );
+
+      if (!mounted) return;
+      if (savedPath != null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            key: const Key('download_current_submission_success_snackbar'),
+            content: Text('Downloaded: $filename'),
+            backgroundColor: AppColors.green,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    } on UnauthorizedException {
+      _showSubmissionDownloadError('Session expired. Please sign in again.');
+    } on NotFoundException {
+      _showSubmissionDownloadError('Submitted file not found on server.');
+    } on ApiException catch (e) {
+      _showSubmissionDownloadError(e.message);
+    } catch (e) {
+      _showSubmissionDownloadError(
+          'Failed to download submission: ${e.toString()}');
+    } finally {
+      if (mounted) {
+        setState(() => _isDownloadingSubmission = false);
+      }
+    }
+  }
+
+  void _showSubmissionDownloadError(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        key: const Key('download_current_submission_error_snackbar'),
+        content: Text(message),
+        backgroundColor: AppColors.red,
+        behavior: SnackBarBehavior.floating,
+        action: SnackBarAction(
+          label: 'Retry',
+          textColor: Colors.white,
+          onPressed: _handleDownloadSubmissionFile,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _handleDownloadHistoricalSubmissionFile(
+      StudentSubmissionHistoryItem historyItem) async {
+    if (_downloadingHistoryIds.contains(historyItem.historyId)) return;
+    setState(() => _downloadingHistoryIds.add(historyItem.historyId));
+
+    try {
+      final downloaded =
+          await widget.repository.downloadHistoricalSubmissionFile(
+        assignmentId: _assignment.id,
+        historyId: historyItem.historyId,
+      );
+      final filename = downloaded.fileName ?? historyItem.fileName;
+      final savedPath = await widget.fileDownloadService.saveFile(
+        fileName: filename,
+        bytes: downloaded.bytes,
+        mimeType: downloaded.contentType ??
+            historyItem.mimeType ??
+            'application/octet-stream',
+      );
+
+      if (!mounted) return;
+      if (savedPath != null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            key: Key('download_history_file_success_${historyItem.historyId}'),
+            content: Text('Downloaded: $filename'),
+            backgroundColor: AppColors.green,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    } on UnauthorizedException {
+      _showHistoryDownloadError(
+          historyItem, 'Session expired. Please sign in again.');
+    } on NotFoundException {
+      _showHistoryDownloadError(
+          historyItem, 'Historical submission version not found on server.');
+    } on ApiException catch (e) {
+      _showHistoryDownloadError(historyItem, e.message);
+    } catch (e) {
+      _showHistoryDownloadError(
+          historyItem, 'Failed to download version: ${e.toString()}');
+    } finally {
+      if (mounted) {
+        setState(() => _downloadingHistoryIds.remove(historyItem.historyId));
+      }
+    }
+  }
+
+  void _showHistoryDownloadError(
+      StudentSubmissionHistoryItem historyItem, String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        key: Key('download_history_file_error_${historyItem.historyId}'),
+        content: Text(message),
+        backgroundColor: AppColors.red,
+        behavior: SnackBarBehavior.floating,
+        action: SnackBarAction(
+          label: 'Retry',
+          textColor: Colors.white,
+          onPressed: () => _handleDownloadHistoricalSubmissionFile(historyItem),
+        ),
+      ),
+    );
   }
 
   @override
@@ -435,9 +669,83 @@ class _AssignmentDetailScreenState extends State<AssignmentDetailScreen> {
                 const SizedBox(height: 6),
                 _buildDeliverableItem('Annotation of primary user actions'),
                 if (_assignment.referenceAttachmentName != null) ...[
-                  const SizedBox(height: 6),
-                  _buildDeliverableItem(
-                    'Rubric: ${_assignment.referenceAttachmentName} (${_assignment.referenceAttachmentSize ?? ""})',
+                  const SizedBox(height: 10),
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: const Color(0xFFCBD5E1)),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(
+                          Icons.attachment_rounded,
+                          size: 16,
+                          color: AppColors.brandRedDark,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                _assignment.referenceAttachmentName!,
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.textDark,
+                                ),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              if (_assignment.referenceAttachmentSize != null)
+                                Text(
+                                  _assignment.referenceAttachmentSize!,
+                                  style: const TextStyle(
+                                    fontSize: 10,
+                                    color: AppColors.textMuted,
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        OutlinedButton.icon(
+                          key: const Key('download_reference_file_button'),
+                          onPressed: _isDownloadingReference
+                              ? null
+                              : _handleDownloadReferenceFile,
+                          icon: _isDownloadingReference
+                              ? const SizedBox(
+                                  width: 12,
+                                  height: 12,
+                                  child: CircularProgressIndicator(
+                                    key: Key('download_reference_file_loading'),
+                                    strokeWidth: 1.5,
+                                    valueColor: AlwaysStoppedAnimation<Color>(
+                                        AppColors.brandRedDark),
+                                  ),
+                                )
+                              : const Icon(Icons.download_rounded, size: 14),
+                          label: Text(
+                            _isDownloadingReference
+                                ? 'Downloading...'
+                                : 'Download',
+                            style: const TextStyle(fontSize: 11),
+                          ),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: AppColors.brandRedDark,
+                            side: const BorderSide(
+                                color: AppColors.brandRedDark, width: 1),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 10, vertical: 6),
+                            minimumSize: Size.zero,
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ],
@@ -641,6 +949,126 @@ class _AssignmentDetailScreenState extends State<AssignmentDetailScreen> {
                 color: AppColors.textMuted,
               ),
             ),
+            const SizedBox(height: 10),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                key: const Key('download_current_submission_button'),
+                onPressed: _isDownloadingSubmission
+                    ? null
+                    : _handleDownloadSubmissionFile,
+                icon: _isDownloadingSubmission
+                    ? const SizedBox(
+                        width: 14,
+                        height: 14,
+                        child: CircularProgressIndicator(
+                          key: Key('download_current_submission_loading'),
+                          strokeWidth: 2,
+                          valueColor: AlwaysStoppedAnimation<Color>(
+                              AppColors.brandRedDark),
+                        ),
+                      )
+                    : const Icon(Icons.download_rounded, size: 16),
+                label: Text(
+                  _isDownloadingSubmission
+                      ? 'Downloading file...'
+                      : 'Download Submitted File',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppColors.brandRedDark,
+                  side: const BorderSide(
+                      color: AppColors.brandRedDark, width: 1.2),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  padding:
+                      const EdgeInsets.symmetric(vertical: 8, horizontal: 14),
+                ),
+              ),
+            ),
+            if (_historyList.isNotEmpty) ...[
+              const SizedBox(height: 14),
+              const Divider(height: 1, color: AppColors.divider),
+              const SizedBox(height: 10),
+              const Text(
+                'PREVIOUS SUBMISSIONS',
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textMuted,
+                  letterSpacing: 0.5,
+                ),
+              ),
+              const SizedBox(height: 8),
+              ..._historyList.map((hist) {
+                final isDownloadingThis =
+                    _downloadingHistoryIds.contains(hist.historyId);
+                return Container(
+                  margin: const EdgeInsets.only(bottom: 8),
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF8FAFC),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: AppColors.cardBorder),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.history_rounded,
+                          size: 16, color: AppColors.textMuted),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              hist.fileName,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.textNavy,
+                              ),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            Text(
+                              '${hist.formattedFileSize} • Replaced ${_formatFullDate(hist.replacedAt ?? hist.submittedAt)}',
+                              style: const TextStyle(
+                                fontSize: 10,
+                                color: AppColors.textMuted,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      IconButton(
+                        key: Key('download_history_file_${hist.historyId}'),
+                        tooltip: 'Download version',
+                        icon: isDownloadingThis
+                            ? const SizedBox(
+                                width: 14,
+                                height: 14,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  valueColor: AlwaysStoppedAnimation<Color>(
+                                      AppColors.brandRedDark),
+                                ),
+                              )
+                            : const Icon(Icons.download_rounded,
+                                size: 18, color: AppColors.brandRedDark),
+                        onPressed: isDownloadingThis
+                            ? null
+                            : () =>
+                                _handleDownloadHistoricalSubmissionFile(hist),
+                      ),
+                    ],
+                  ),
+                );
+              }),
+            ],
             if (status == AssignmentStatus.graded && _assignment.feedback != null) ...[
               const SizedBox(height: 12),
               Container(

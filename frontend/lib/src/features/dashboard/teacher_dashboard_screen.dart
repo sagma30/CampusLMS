@@ -2,8 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:frontend/src/core/network/api_exceptions.dart';
 import 'package:frontend/src/core/theme/app_colors.dart';
 import 'package:frontend/src/core/theme/app_typography.dart';
+import 'package:frontend/src/features/assignments/repositories/teacher_assignments_repository.dart';
+import 'package:frontend/src/features/assignments/teacher_course_assignments_screen.dart';
 import 'package:frontend/src/features/attendance/models/teacher_attendance_models.dart';
 import 'package:frontend/src/features/attendance/repositories/teacher_attendance_repository.dart';
+import 'package:frontend/src/features/attendance/teacher_create_lecture_dialog.dart';
 import 'package:frontend/src/features/attendance/teacher_roster_attendance_screen.dart';
 import 'package:frontend/src/shared/widgets/app_card.dart';
 import 'package:frontend/src/shared/widgets/pill_badge.dart';
@@ -17,6 +20,7 @@ class TeacherDashboardScreen extends StatefulWidget {
   final String? customGreeting;
   final String? departmentName;
   final TeacherAttendanceRepository attendanceRepository;
+  final TeacherAssignmentsRepository assignmentsRepository;
   final VoidCallback? onSignOut;
   final VoidCallback? onScheduleTap;
   final VoidCallback? onTeachingsTap;
@@ -29,6 +33,7 @@ class TeacherDashboardScreen extends StatefulWidget {
     this.customGreeting,
     this.departmentName,
     required this.attendanceRepository,
+    this.assignmentsRepository = const MockTeacherAssignmentsRepository(),
     this.onSignOut,
     this.onScheduleTap,
     this.onTeachingsTap,
@@ -116,8 +121,22 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
       ),
     );
 
-    if (refreshed == true && mounted) {
+    if (mounted) {
       _loadLectures();
+    }
+  }
+
+  Future<void> _showCreateLectureDialog() async {
+    final created = await showDialog<TeacherLectureSession>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => TeacherCreateLectureDialog(
+        repository: widget.attendanceRepository,
+      ),
+    );
+
+    if (created != null && mounted) {
+      _openRosterScreen(created);
     }
   }
 
@@ -723,9 +742,12 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
         icon: Icons.assignment_outlined,
         label: 'Assignments',
         onTap: () {
-          _showFeaturePreviewSheet(
-            'Assignments & Grading',
-            'View submissions, create coursework, and track student completion (upcoming in Batch 3).',
+          Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => TeacherCourseAssignmentsScreen(
+                repository: widget.assignmentsRepository,
+              ),
+            ),
           );
         },
       ),
@@ -856,24 +878,42 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
                 color: AppColors.textNavy,
               ),
             ),
-            InkWell(
-              onTap: () {
-                widget.onScheduleTap?.call();
-              },
-              child: const Row(
-                children: [
-                  Text(
-                    'Full schedule',
+            Row(
+              children: [
+                TextButton.icon(
+                  key: const Key('teacher_create_lecture_button'),
+                  onPressed: _showCreateLectureDialog,
+                  icon: const Icon(Icons.add, size: 16, color: AppColors.brandRed),
+                  label: const Text(
+                    'New Lecture',
                     style: TextStyle(
                       fontSize: 12.5,
-                      fontWeight: FontWeight.w600,
-                      color: Color(0xFF1E3A8A),
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.brandRed,
                     ),
                   ),
-                  SizedBox(width: 4),
-                  Icon(Icons.arrow_forward_rounded, size: 14, color: Color(0xFF1E3A8A)),
-                ],
-              ),
+                ),
+                const SizedBox(width: 4),
+                InkWell(
+                  onTap: () {
+                    widget.onScheduleTap?.call();
+                  },
+                  child: const Row(
+                    children: [
+                      Text(
+                        'Full schedule',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFF1E3A8A),
+                        ),
+                      ),
+                      SizedBox(width: 4),
+                      Icon(Icons.arrow_forward_rounded, size: 14, color: Color(0xFF1E3A8A)),
+                    ],
+                  ),
+                ),
+              ],
             ),
           ],
         ),
@@ -1198,6 +1238,20 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
                 'You currently have no scheduled lecture sessions in progress.',
                 textAlign: TextAlign.center,
                 style: AppTypography.caption,
+              ),
+              const SizedBox(height: 12),
+              ElevatedButton.icon(
+                key: const Key('empty_schedule_create_lecture_button'),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.brandRed,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                  elevation: 0,
+                ),
+                icon: const Icon(Icons.add, size: 16),
+                label: const Text('New Lecture', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                onPressed: _showCreateLectureDialog,
               ),
             ],
           ),

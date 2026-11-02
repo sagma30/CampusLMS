@@ -1,6 +1,7 @@
 package com.campuslms.service;
 
 import com.campuslms.dto.assignment.*;
+import com.campuslms.dto.teacher.TeacherCourseOfferingResponse;
 import com.campuslms.entity.*;
 import com.campuslms.repository.*;
 import com.campuslms.storage.FileStorageService;
@@ -66,6 +67,44 @@ public class TeacherAssignmentService {
         if (!isAssigned) {
             throw new AccessDeniedException("Access denied: You are not an assigned instructor for this course offering.");
         }
+    }
+
+    @Transactional(readOnly = true)
+    public List<TeacherCourseOfferingResponse> getAssignedCourses(Long userId) {
+        TeacherProfile teacher = getAuthorizedTeacher(userId);
+        List<CourseTeacher> assignments = courseTeacherRepository.findWithDetailsByTeacherProfileId(teacher.getId());
+
+        return assignments.stream().map(ct -> {
+            CourseOffering offering = ct.getCourseOffering();
+            Course course = offering != null ? offering.getCourse() : null;
+            AcademicTerm term = offering != null ? offering.getAcademicTerm() : null;
+
+            Long offeringId = offering != null ? offering.getId() : null;
+            String courseCode = course != null ? course.getCode() : "";
+            String courseTitle = course != null ? course.getName() : "";
+
+            String year = (term != null && term.getAcademicYear() != null) ? term.getAcademicYear().getName() : "";
+            String sem = (term != null && term.getSemester() != null) ? "Sem " + term.getSemester().getSemesterNumber() : "";
+            String termName = (year + " " + sem).trim();
+
+            String programName = (term != null && term.getProgram() != null) ? term.getProgram().getName() : "";
+
+            int enrolledCount = offeringId != null
+                    ? (int) enrollmentRepository.countByCourseOfferingIdAndStatus(offeringId, "ACTIVE")
+                    : 0;
+
+            boolean isPrimary = Boolean.TRUE.equals(ct.getIsPrimary());
+
+            return new TeacherCourseOfferingResponse(
+                    offeringId,
+                    courseCode,
+                    courseTitle,
+                    termName,
+                    programName,
+                    enrolledCount,
+                    isPrimary
+            );
+        }).collect(Collectors.toList());
     }
 
     @Transactional(readOnly = true)

@@ -19,7 +19,11 @@ class StudentDashboardScreen extends StatelessWidget {
   final bool isAttendanceLoading;
   final String? attendanceErrorMessage;
   final VoidCallback? onAttendanceRetry;
-  final AssignmentSummaryData assignment;
+  final AssignmentSummaryData? assignment;
+  final bool isAssignmentLoading;
+  final String? assignmentErrorMessage;
+  final VoidCallback? onAssignmentRetry;
+  final int? pendingAssignmentsCount;
   final NoticeData notice;
   final List<RecentActivityItem> recentActivities;
   final ValueChanged<String>? onQuickActionTap;
@@ -42,6 +46,10 @@ class StudentDashboardScreen extends StatelessWidget {
     this.attendanceErrorMessage,
     this.onAttendanceRetry,
     this.assignment = MockStudentDashboardData.assignment,
+    this.isAssignmentLoading = false,
+    this.assignmentErrorMessage,
+    this.onAssignmentRetry,
+    this.pendingAssignmentsCount,
     this.notice = MockStudentDashboardData.notice,
     this.recentActivities = MockStudentDashboardData.recentActivities,
     this.onQuickActionTap,
@@ -741,14 +749,20 @@ class StudentDashboardScreen extends StatelessWidget {
 
   // 5. Assignments Section
   Widget _buildAssignmentsSection() {
+    final String trailingText = isAssignmentLoading
+        ? 'Loading...'
+        : (assignmentErrorMessage != null
+            ? 'Unavailable'
+            : '${pendingAssignmentsCount ?? (assignment != null ? 1 : 0)} Pending');
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const SectionHeader(
+        SectionHeader(
           title: 'Assignments •',
           trailing: Text(
-            '1 Pending',
-            style: TextStyle(
+            trailingText,
+            style: const TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w500,
               color: AppColors.textMuted,
@@ -756,98 +770,224 @@ class StudentDashboardScreen extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 12),
-        AppCard(
-          leftAccentColor: AppColors.brandRedDark,
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
+        _buildAssignmentCardContent(),
+      ],
+    );
+  }
+
+  Widget _buildAssignmentCardContent() {
+    if (isAssignmentLoading && assignment == null) {
+      return const AppCard(
+        key: Key('assignment_loading_card'),
+        padding: EdgeInsets.symmetric(vertical: 24, horizontal: 16),
+        child: Center(
+          child: CircularProgressIndicator(
+            key: Key('assignment_loading_indicator'),
+            strokeWidth: 2.5,
+            color: AppColors.brandRed,
+          ),
+        ),
+      );
+    }
+
+    if (assignmentErrorMessage != null && assignment == null) {
+      return AppCard(
+        key: const Key('assignment_error_card'),
+        padding: const EdgeInsets.all(16),
+        child: Row(
+          key: const Key('assignment_error_view'),
+          children: [
+            const Icon(
+              Icons.cloud_off_rounded,
+              color: AppColors.brandRed,
+              size: 24,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    assignment.courseHeader,
-                    style: const TextStyle(
-                      fontSize: 12,
+                  const Text(
+                    'Assignments Unavailable',
+                    style: TextStyle(
+                      fontSize: 13,
                       fontWeight: FontWeight.w700,
-                      color: AppColors.brandRedDark,
-                    ),
-                  ),
-                  const Spacer(),
-                  PillBadge(
-                    label: assignment.dueBadge,
-                    backgroundColor: AppColors.redLight,
-                    textColor: AppColors.brandRedDark,
-                    leading: const Icon(
-                      Icons.access_time_filled_rounded,
-                      size: 12,
-                      color: AppColors.brandRedDark,
-                    ),
-                    fontSize: 11,
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Text(
-                assignment.title,
-                style: AppTypography.cardTitle,
-              ),
-              const SizedBox(height: 4),
-              Text(
-                assignment.description,
-                style: AppTypography.caption,
-              ),
-              const SizedBox(height: 16),
-              Row(
-                children: [
-                  const Icon(
-                    Icons.access_time_rounded,
-                    size: 15,
-                    color: AppColors.textMuted,
-                  ),
-                  const SizedBox(width: 6),
-                  Text(
-                    assignment.deadlineText,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
                       color: AppColors.textNavy,
                     ),
                   ),
-                  const Spacer(),
-                  ElevatedButton(
-                    key: const Key('assignment_submit_button'),
-                    onPressed: onAssignmentSubmitTap,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.brandRedDark,
-                      foregroundColor: Colors.white,
-                      elevation: 0,
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                      minimumSize: const Size(0, 36),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(100),
-                      ),
-                    ),
-                    child: const Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          'Submit',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        SizedBox(width: 4),
-                        Icon(Icons.arrow_forward_rounded, size: 14),
-                      ],
+                  const SizedBox(height: 2),
+                  Text(
+                    assignmentErrorMessage!,
+                    style: const TextStyle(
+                      fontSize: 11,
+                      color: AppColors.textMuted,
                     ),
                   ),
                 ],
               ),
-            ],
-          ),
+            ),
+            if (onAssignmentRetry != null)
+              TextButton(
+                key: const Key('assignment_retry_button'),
+                onPressed: onAssignmentRetry,
+                style: TextButton.styleFrom(
+                  foregroundColor: AppColors.brandRed,
+                  textStyle: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                child: const Text('Retry'),
+              ),
+          ],
         ),
-      ],
+      );
+    }
+
+    if (assignment == null) {
+      return AppCard(
+        key: const Key('assignment_empty_card'),
+        padding: const EdgeInsets.all(16),
+        child: Row(
+          children: [
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: AppColors.greenLight,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: const Icon(
+                Icons.check_circle_outline,
+                color: AppColors.green,
+                size: 20,
+              ),
+            ),
+            const SizedBox(width: 12),
+            const Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'All caught up!',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textNavy,
+                    ),
+                  ),
+                  SizedBox(height: 2),
+                  Text(
+                    'No pending assignments due.',
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: AppColors.textMuted,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    final currentAssignment = assignment!;
+    return AppCard(
+      key: const Key('assignment_summary_card'),
+      leftAccentColor: AppColors.brandRedDark,
+      padding: const EdgeInsets.all(16),
+      child: InkWell(
+        key: const Key('assignment_card_inkwell'),
+        onTap: onAssignmentSubmitTap,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Text(
+                  currentAssignment.courseHeader,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.brandRedDark,
+                  ),
+                ),
+                const Spacer(),
+                PillBadge(
+                  label: currentAssignment.dueBadge,
+                  backgroundColor: AppColors.redLight,
+                  textColor: AppColors.brandRedDark,
+                  leading: const Icon(
+                    Icons.access_time_filled_rounded,
+                    size: 12,
+                    color: AppColors.brandRedDark,
+                  ),
+                  fontSize: 11,
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Text(
+              currentAssignment.title,
+              style: AppTypography.cardTitle,
+            ),
+            const SizedBox(height: 4),
+            Text(
+              currentAssignment.description,
+              style: AppTypography.caption,
+            ),
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                const Icon(
+                  Icons.access_time_rounded,
+                  size: 15,
+                  color: AppColors.textMuted,
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  currentAssignment.deadlineText,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textNavy,
+                  ),
+                ),
+                const Spacer(),
+                ElevatedButton(
+                  key: const Key('assignment_submit_button'),
+                  onPressed: onAssignmentSubmitTap,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.brandRedDark,
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                    minimumSize: const Size(0, 36),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(100),
+                    ),
+                  ),
+                  child: const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        'Submit',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      SizedBox(width: 4),
+                      Icon(Icons.arrow_forward_rounded, size: 14),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
     );
   }
 

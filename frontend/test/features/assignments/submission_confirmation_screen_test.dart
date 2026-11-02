@@ -453,7 +453,7 @@ void main() {
   });
 }
 
-class _MockCountingAssignmentsRepository implements AssignmentsRepository {
+class _MockCountingAssignmentsRepository extends MockAssignmentsRepository {
   final VoidCallback onSubmitting;
   final Duration delay;
 
@@ -469,6 +469,8 @@ class _MockCountingAssignmentsRepository implements AssignmentsRepository {
     required String fileName,
     required int fileSizeBytes,
     required String mimeType,
+    List<int>? fileBytes,
+    String? studentNote,
   }) async {
     onSubmitting();
     await Future<void>.delayed(delay);
@@ -480,6 +482,7 @@ class _MockCountingAssignmentsRepository implements AssignmentsRepository {
       fileSizeBytes: fileSizeBytes,
       mimeType: mimeType,
       submittedAt: DateTime.now(),
+      studentNote: studentNote,
     );
   }
 
@@ -490,6 +493,8 @@ class _MockCountingAssignmentsRepository implements AssignmentsRepository {
     required String fileName,
     required int fileSizeBytes,
     required String mimeType,
+    List<int>? fileBytes,
+    String? studentNote,
   }) async {
     onSubmitting();
     await Future<void>.delayed(delay);
@@ -503,6 +508,7 @@ class _MockCountingAssignmentsRepository implements AssignmentsRepository {
       submittedAt: DateTime.now(),
       version: 2,
       isReplaced: true,
+      studentNote: studentNote,
     );
   }
 
@@ -521,9 +527,12 @@ class _MockCountingAssignmentsRepository implements AssignmentsRepository {
     required String courseOfferingId,
     required int unitNumber,
   }) async => [];
+
+  @override
+  Future<List<AssignmentItem>> getAssignmentsOverview() async => [];
 }
 
-class _MockFailableAssignmentsRepository implements AssignmentsRepository {
+class _MockFailableAssignmentsRepository extends MockAssignmentsRepository {
   final bool Function() shouldFail;
 
   _MockFailableAssignmentsRepository({required this.shouldFail});
@@ -535,6 +544,8 @@ class _MockFailableAssignmentsRepository implements AssignmentsRepository {
     required String fileName,
     required int fileSizeBytes,
     required String mimeType,
+    List<int>? fileBytes,
+    String? studentNote,
   }) async {
     if (shouldFail()) {
       throw Exception('Simulated submission failure.');
@@ -547,6 +558,7 @@ class _MockFailableAssignmentsRepository implements AssignmentsRepository {
       fileSizeBytes: fileSizeBytes,
       mimeType: mimeType,
       submittedAt: DateTime.now(),
+      studentNote: studentNote,
     );
   }
 
@@ -557,6 +569,8 @@ class _MockFailableAssignmentsRepository implements AssignmentsRepository {
     required String fileName,
     required int fileSizeBytes,
     required String mimeType,
+    List<int>? fileBytes,
+    String? studentNote,
   }) async {
     if (shouldFail()) {
       throw Exception('Simulated submission failure.');
@@ -571,6 +585,7 @@ class _MockFailableAssignmentsRepository implements AssignmentsRepository {
       submittedAt: DateTime.now(),
       version: 2,
       isReplaced: true,
+      studentNote: studentNote,
     );
   }
 
@@ -589,4 +604,7 @@ class _MockFailableAssignmentsRepository implements AssignmentsRepository {
     required String courseOfferingId,
     required int unitNumber,
   }) async => [];
+
+  @override
+  Future<List<AssignmentItem>> getAssignmentsOverview() async => [];
 }

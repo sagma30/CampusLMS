@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:frontend/src/core/theme/app_colors.dart';
 import 'package:frontend/src/core/theme/app_typography.dart';
+import 'package:frontend/src/features/assignments/repositories/assignments_repository.dart';
 import 'package:frontend/src/features/courses/course_overview_screen.dart';
 import 'package:frontend/src/features/courses/models/course_models.dart';
 import 'package:frontend/src/features/courses/repositories/courses_repository.dart';
@@ -12,12 +13,14 @@ import 'package:frontend/src/shared/widgets/pill_badge.dart';
 class MyCoursesScreen extends StatefulWidget {
   final String studentId;
   final CoursesRepository repository;
+  final AssignmentsRepository assignmentsRepository;
   final ValueChanged<CourseEnrollment>? onCourseSelected;
 
   const MyCoursesScreen({
     super.key,
     this.studentId = 'student-saniya',
     this.repository = const MockCoursesRepository(),
+    this.assignmentsRepository = const MockAssignmentsRepository(),
     this.onCourseSelected,
   });
 
@@ -84,7 +87,10 @@ class _MyCoursesScreenState extends State<MyCoursesScreen> {
       if (courseDetail != null) {
         await Navigator.of(context).push(
           MaterialPageRoute(
-            builder: (_) => CourseOverviewScreen(courseDetail: courseDetail),
+            builder: (_) => CourseOverviewScreen(
+              courseDetail: courseDetail,
+              assignmentsRepository: widget.assignmentsRepository,
+            ),
           ),
         );
       }

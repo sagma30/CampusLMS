@@ -1,6 +1,7 @@
 package com.campuslms.attendance;
 
 import com.campuslms.dto.attendance.AttendanceItem;
+import com.campuslms.dto.attendance.CreateLectureSessionRequest;
 import com.campuslms.dto.attendance.RecordAttendanceRequest;
 import com.campuslms.entity.*;
 import com.campuslms.repository.*;
@@ -16,6 +17,7 @@ import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.List;
@@ -187,6 +189,7 @@ class AttendanceControllerIntegrationTest {
         lectureSession.setStartTime(LocalTime.of(9, 30));
         lectureSession.setEndTime(LocalTime.of(10, 30));
         lectureSession.setStatus("CONDUCTED");
+        lectureSession.setConductedAt(Instant.now().minusSeconds(3600));
 
         enrolledStudent1 = new StudentProfile();
         enrolledStudent1.setId(1L);
@@ -510,5 +513,281 @@ class AttendanceControllerIntegrationTest {
                         .header("Authorization", "Bearer " + studentToken))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.error").value("Forbidden"));
+    }
+
+    @Test
+    @DisplayName("Authorized teacher retrieves assigned course options for dropdown")
+    void authorizedTeacher_RetrievesAssignedCourseOptions_Success() throws Exception {
+        CourseTeacher ct = new CourseTeacher();
+        ct.setCourseOffering(courseOffering);
+        ct.setTeacherProfile(authorizedTeacher);
+
+        when(courseTeacherRepository.findWithDetailsByTeacherProfileId(100L))
+                .thenReturn(List.of(ct));
+        when(enrollmentRepository.countByCourseOfferingIdAndStatus(200L, "ACTIVE"))
+                .thenReturn(45L);
+
+        mockMvc.perform(get("/api/teacher/lectures/assigned-courses")
+                        .header("Authorization", "Bearer " + teacherToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].courseOfferingId").value(200))
+                .andExpect(jsonPath("$[0].courseCode").value("MCA101"))
+                .andExpect(jsonPath("$[0].enrolledCount").value(45));
+    }
+
+    @Test
+    @DisplayName("Authorized teacher creates a SCHEDULED lecture session successfully")
+    void authorizedTeacher_CreatesScheduledLectureSession_Success() throws Exception {
+        when(courseTeacherRepository.existsByCourseOfferingIdAndTeacherProfileId(200L, 100L))
+                .thenReturn(true);
+        when(courseOfferingRepository.findById(200L))
+                .thenReturn(Optional.of(courseOffering));
+        when(lectureSessionRepository.findByCourseOfferingIdAndTeacherProfileIdAndSessionDate(eq(200L), eq(100L), any(LocalDate.class)))
+                .thenReturn(List.of());
+        when(enrollmentRepository.countByCourseOfferingIdAndStatus(200L, "ACTIVE"))
+                .thenReturn(45L);
+
+        LectureSession savedSession = new LectureSession();
+        savedSession.setId(505L);
+        savedSession.setCourseOffering(courseOffering);
+        savedSession.setTeacherProfile(authorizedTeacher);
+        savedSession.setSessionDate(LocalDate.now());
+        savedSession.setStartTime(LocalTime.of(10, 0));
+        savedSession.setEndTime(LocalTime.of(11, 0));
+        savedSession.setStatus("SCHEDULED");
+        savedSession.setConductedAt(null);
+
+        when(lectureSessionRepository.save(any(LectureSession.class)))
+                .thenReturn(savedSession);
+
+        CreateLectureSessionRequest request = new CreateLectureSessionRequest(
+                200L,
+                LocalDate.now(),
+                LocalTime.of(10, 0),
+                LocalTime.of(11, 0)
+        );
+
+        mockMvc.perform(post("/api/teacher/lectures")
+                        .header("Authorization", "Bearer " + teacherToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.lectureSessionId").value(505))
+                .andExpect(jsonPath("$.courseOfferingId").value(200))
+                .andExpect(jsonPath("$.status").value("SCHEDULED"))
+                .andExpect(jsonPath("$.markedCount").value(0))
+                .andExpect(jsonPath("$.enrolledCount").value(45));
+
+        verify(lectureSessionRepository, times(1)).save(argThat(s -> "SCHEDULED".equals(s.getStatus()) && s.getConductedAt() == null));
+    }
+
+    @Test
+    @DisplayName("Unauthorized teacher is forbidden from creating lecture session (403)")
+    void unauthorizedTeacher_CreatesLectureSession_Forbidden() throws Exception {
+        when(courseTeacherRepository.existsByCourseOfferingIdAndTeacherProfileId(200L, 101L))
+                .thenReturn(false);
+
+        CreateLectureSessionRequest request = new CreateLectureSessionRequest(
+                200L,
+                LocalDate.now(),
+                LocalTime.of(10, 0),
+                LocalTime.of(11, 0)
+        );
+
+        mockMvc.perform(post("/api/teacher/lectures")
+                        .header("Authorization", "Bearer " + otherTeacherToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error").value("Forbidden"));
+
+        verify(lectureSessionRepository, never()).save(any(LectureSession.class));
+    }
+
+    @Test
+    @DisplayName("Lecture session creation rejected if start time is after end time (400 Bad Request)")
+    void createLectureSession_StartTimeAfterEndTime_BadRequest() throws Exception {
+        when(courseTeacherRepository.existsByCourseOfferingIdAndTeacherProfileId(200L, 100L))
+                .thenReturn(true);
+
+        CreateLectureSessionRequest request = new CreateLectureSessionRequest(
+                200L,
+                LocalDate.now(),
+                LocalTime.of(12, 0),
+                LocalTime.of(11, 0)
+        );
+
+        mockMvc.perform(post("/api/teacher/lectures")
+                        .header("Authorization", "Bearer " + teacherToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("Bad Request"))
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("Start time must be before end time")));
+
+        verify(lectureSessionRepository, never()).save(any(LectureSession.class));
+    }
+
+    @Test
+    @DisplayName("Lecture session creation rejected if overlapping session exists (409 Conflict)")
+    void createLectureSession_TimeSlotOverlap_Conflict() throws Exception {
+        when(courseTeacherRepository.existsByCourseOfferingIdAndTeacherProfileId(200L, 100L))
+                .thenReturn(true);
+        when(courseOfferingRepository.findById(200L))
+                .thenReturn(Optional.of(courseOffering));
+
+        LectureSession existing = new LectureSession();
+        existing.setId(301L);
+        existing.setSessionDate(LocalDate.now());
+        existing.setStartTime(LocalTime.of(10, 0));
+        existing.setEndTime(LocalTime.of(11, 0));
+        existing.setStatus("SCHEDULED");
+
+        when(lectureSessionRepository.findByCourseOfferingIdAndTeacherProfileIdAndSessionDate(eq(200L), eq(100L), any(LocalDate.class)))
+                .thenReturn(List.of(existing));
+
+        // Overlapping request from 10:30 to 11:30
+        CreateLectureSessionRequest request = new CreateLectureSessionRequest(
+                200L,
+                LocalDate.now(),
+                LocalTime.of(10, 30),
+                LocalTime.of(11, 30)
+        );
+
+        mockMvc.perform(post("/api/teacher/lectures")
+                        .header("Authorization", "Bearer " + teacherToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error").value("Conflict"))
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("overlapping")));
+
+        verify(lectureSessionRepository, never()).save(any(LectureSession.class));
+    }
+
+    @Test
+    @DisplayName("Recording attendance for SCHEDULED session transitions its status to CONDUCTED")
+    void recordAttendance_ScheduledSession_TransitionsToConducted() throws Exception {
+        LectureSession scheduledSession = new LectureSession();
+        scheduledSession.setId(300L);
+        scheduledSession.setCourseOffering(courseOffering);
+        scheduledSession.setTeacherProfile(authorizedTeacher);
+        scheduledSession.setSessionDate(LocalDate.now());
+        scheduledSession.setStartTime(LocalTime.of(10, 0));
+        scheduledSession.setEndTime(LocalTime.of(11, 0));
+        scheduledSession.setStatus("SCHEDULED");
+        scheduledSession.setConductedAt(null);
+
+        when(lectureSessionRepository.findById(300L)).thenReturn(Optional.of(scheduledSession));
+        when(courseTeacherRepository.existsByCourseOfferingIdAndTeacherProfileId(200L, 100L)).thenReturn(true);
+        when(enrollmentRepository.existsByStudentProfileIdAndCourseOfferingIdAndStatus(1L, 200L, "ACTIVE")).thenReturn(true);
+        when(enrollmentRepository.existsByStudentProfileIdAndCourseOfferingIdAndStatus(2L, 200L, "ACTIVE")).thenReturn(true);
+
+        Enrollment e1 = new Enrollment();
+        e1.setStudentProfile(enrolledStudent1);
+        Enrollment e2 = new Enrollment();
+        e2.setStudentProfile(enrolledStudent2);
+        when(enrollmentRepository.findByCourseOfferingIdAndStatus(200L, "ACTIVE"))
+                .thenReturn(List.of(e1, e2));
+
+        RecordAttendanceRequest request = new RecordAttendanceRequest(
+                List.of(
+                        new AttendanceItem(1L, "PRESENT"),
+                        new AttendanceItem(2L, "ABSENT")
+                ),
+                null
+        );
+
+        mockMvc.perform(post("/api/teacher/lectures/300/attendance")
+                        .header("Authorization", "Bearer " + teacherToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.presentCount").value(1))
+                .andExpect(jsonPath("$.absentCount").value(1));
+
+        verify(lectureSessionRepository, times(1)).save(argThat(s -> "CONDUCTED".equals(s.getStatus()) && s.getConductedAt() != null));
+    }
+
+    @Test
+    @DisplayName("Incomplete roster submission is rejected with 400 Bad Request")
+    void incompleteRosterSubmission_RejectedWithBadRequest() throws Exception {
+        when(enrollmentRepository.existsByStudentProfileIdAndCourseOfferingIdAndStatus(1L, 200L, "ACTIVE")).thenReturn(true);
+
+        Enrollment e1 = new Enrollment();
+        e1.setStudentProfile(enrolledStudent1);
+        Enrollment e2 = new Enrollment();
+        e2.setStudentProfile(enrolledStudent2);
+        when(enrollmentRepository.findByCourseOfferingIdAndStatus(200L, "ACTIVE"))
+                .thenReturn(List.of(e1, e2));
+
+        // Submit roster with only student 1, omitting student 2
+        RecordAttendanceRequest request = new RecordAttendanceRequest(
+                List.of(
+                        new AttendanceItem(1L, "PRESENT")
+                ),
+                null
+        );
+
+        mockMvc.perform(post("/api/teacher/lectures/300/attendance")
+                        .header("Authorization", "Bearer " + teacherToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("Bad Request"))
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("Incomplete roster submission")));
+
+        verify(attendanceRecordRepository, never()).save(any(AttendanceRecord.class));
+    }
+
+    @Test
+    @DisplayName("Attendance correction on already conducted session preserves original conductedAt timestamp")
+    void attendance_CorrectionOnConductedSession_PreservesOriginalConductedAtTimestamp() throws Exception {
+        Instant originalConductedAt = Instant.now().minusSeconds(7200);
+        lectureSession.setStatus("CONDUCTED");
+        lectureSession.setConductedAt(originalConductedAt);
+
+        when(enrollmentRepository.existsByStudentProfileIdAndCourseOfferingIdAndStatus(1L, 200L, "ACTIVE"))
+                .thenReturn(true);
+        when(enrollmentRepository.existsByStudentProfileIdAndCourseOfferingIdAndStatus(2L, 200L, "ACTIVE"))
+                .thenReturn(true);
+
+        Enrollment e1 = new Enrollment();
+        e1.setStudentProfile(enrolledStudent1);
+        Enrollment e2 = new Enrollment();
+        e2.setStudentProfile(enrolledStudent2);
+        when(enrollmentRepository.findByCourseOfferingIdAndStatus(200L, "ACTIVE"))
+                .thenReturn(List.of(e1, e2));
+
+        AttendanceRecord existing1 = new AttendanceRecord();
+        existing1.setId(501L);
+        existing1.setLectureSession(lectureSession);
+        existing1.setStudentProfile(enrolledStudent1);
+        existing1.setStatus("ABSENT");
+        existing1.setMarkedByTeacher(authorizedTeacher);
+
+        when(attendanceRecordRepository.findByLectureSessionIdAndStudentProfileId(300L, 1L))
+                .thenReturn(Optional.of(existing1));
+        when(attendanceRecordRepository.findByLectureSessionIdAndStudentProfileId(300L, 2L))
+                .thenReturn(Optional.empty());
+
+        RecordAttendanceRequest request = new RecordAttendanceRequest(
+                List.of(
+                        new AttendanceItem(1L, "PRESENT"),
+                        new AttendanceItem(2L, "PRESENT")
+                ),
+                "Correction of attendance"
+        );
+
+        mockMvc.perform(post("/api/teacher/lectures/300/attendance")
+                        .header("Authorization", "Bearer " + teacherToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isOk());
+
+        // Since lecture was already CONDUCTED, lectureSessionRepository.save is not invoked, preserving original conductedAt
+        verify(lectureSessionRepository, never()).save(any(LectureSession.class));
+        org.junit.jupiter.api.Assertions.assertEquals(originalConductedAt, lectureSession.getConductedAt());
     }
 }

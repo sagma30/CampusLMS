@@ -216,3 +216,56 @@ class TeacherAttendanceSubmissionResult {
     );
   }
 }
+
+/// Represents an assigned course option for creating a lecture session.
+class TeacherCourseOption {
+  final int courseOfferingId;
+  final String courseCode;
+  final String courseTitle;
+  final String termName;
+  final int enrolledCount;
+
+  const TeacherCourseOption({
+    required this.courseOfferingId,
+    required this.courseCode,
+    required this.courseTitle,
+    required this.termName,
+    required this.enrolledCount,
+  });
+
+  factory TeacherCourseOption.fromJson(Map<String, dynamic> json) {
+    final dynamic idVal = json['courseOfferingId'];
+    final int offeringId = idVal is num ? idVal.toInt() : (int.tryParse('$idVal') ?? 0);
+
+    return TeacherCourseOption(
+      courseOfferingId: offeringId,
+      courseCode: json['courseCode'] as String? ?? '',
+      courseTitle: json['courseTitle'] as String? ?? '',
+      termName: json['termName'] as String? ?? '',
+      enrolledCount: (json['enrolledCount'] as num?)?.toInt() ?? 0,
+    );
+  }
+}
+
+/// Payload for creating a new lecture session.
+class CreateLectureSessionPayload {
+  final int courseOfferingId;
+  final String sessionDate; // YYYY-MM-DD
+  final String startTime;   // HH:mm:ss
+  final String endTime;     // HH:mm:ss
+
+  const CreateLectureSessionPayload({
+    required this.courseOfferingId,
+    required this.sessionDate,
+    required this.startTime,
+    required this.endTime,
+  });
+
+  Map<String, dynamic> toJson() => {
+    'courseOfferingId': courseOfferingId,
+    'sessionDate': sessionDate,
+    'startTime': startTime,
+    'endTime': endTime,
+  };
+}
+

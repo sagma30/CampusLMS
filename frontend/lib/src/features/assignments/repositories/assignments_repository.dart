@@ -1,4 +1,7 @@
+import 'dart:convert';
+import 'package:frontend/src/core/network/api_client.dart';
 import 'package:frontend/src/features/assignments/models/assignment_models.dart';
+export 'http_assignments_repository.dart';
 
 /// Abstract contract for assignment retrieval and student submission management.
 /// Prepares for alignment with Spring Boot endpoints:
@@ -6,6 +9,10 @@ import 'package:frontend/src/features/assignments/models/assignment_models.dart'
 /// - GET /api/assignments/{assignmentId}
 /// - POST /api/assignments/{assignmentId}/submissions
 /// - PUT /api/assignments/{assignmentId}/submissions
+/// - GET /api/student/assignments/{assignmentId}/reference-file
+/// - GET /api/student/assignments/{assignmentId}/submission/file
+/// - GET /api/student/assignments/{assignmentId}/submission/history
+/// - GET /api/student/assignments/{assignmentId}/submission/history/{historyId}/file
 abstract class AssignmentsRepository {
   Future<List<AssignmentItem>> getAssignmentsForCourse({
     required String courseOfferingId,
@@ -20,12 +27,16 @@ abstract class AssignmentsRepository {
     required String assignmentId,
   });
 
+  Future<List<AssignmentItem>> getAssignmentsOverview();
+
   Future<AssignmentSubmissionItem> submitAssignment({
     required String assignmentId,
     required String studentId,
     required String fileName,
     required int fileSizeBytes,
     required String mimeType,
+    List<int>? fileBytes,
+    String? studentNote,
   });
 
   Future<AssignmentSubmissionItem> replaceSubmission({
@@ -34,6 +45,33 @@ abstract class AssignmentsRepository {
     required String fileName,
     required int fileSizeBytes,
     required String mimeType,
+    List<int>? fileBytes,
+    String? studentNote,
+  });
+
+  /// Downloads the assignment reference attachment.
+  /// GET /api/student/assignments/{assignmentId}/reference-file
+  Future<DownloadedBinaryFile> downloadReferenceFile({
+    required String assignmentId,
+  });
+
+  /// Downloads the student's current submitted file.
+  /// GET /api/student/assignments/{assignmentId}/submission/file
+  Future<DownloadedBinaryFile> downloadSubmissionFile({
+    required String assignmentId,
+  });
+
+  /// Retrieves the submission version history for an assignment.
+  /// GET /api/student/assignments/{assignmentId}/submission/history
+  Future<List<StudentSubmissionHistoryItem>> getSubmissionHistory({
+    required String assignmentId,
+  });
+
+  /// Downloads a previous submission version.
+  /// GET /api/student/assignments/{assignmentId}/submission/history/{historyId}/file
+  Future<DownloadedBinaryFile> downloadHistoricalSubmissionFile({
+    required String assignmentId,
+    required int historyId,
   });
 }
 
@@ -56,6 +94,10 @@ class MockAssignmentsRepository implements AssignmentsRepository {
 
   List<AssignmentItem> get _assignments =>
       initialAssignments ?? _inMemoryAssignments;
+
+  /// Public immutable view of default mock fixtures.
+  static List<AssignmentItem> get defaultMockAssignments =>
+      List<AssignmentItem>.unmodifiable(_defaultMockAssignments);
 
   /// Default mock fixtures matching institutional context (BCA Semester V).
   static final List<AssignmentItem> _defaultMockAssignments = [
@@ -287,12 +329,25 @@ class MockAssignmentsRepository implements AssignmentsRepository {
   }
 
   @override
+  Future<List<AssignmentItem>> getAssignmentsOverview() async {
+    if (simulatedDelay > Duration.zero) {
+      await Future<void>.delayed(simulatedDelay);
+    }
+    if (shouldSimulateError) {
+      throw Exception('Simulated network error while fetching assignments overview.');
+    }
+    return List<AssignmentItem>.unmodifiable(_assignments);
+  }
+
+  @override
   Future<AssignmentSubmissionItem> submitAssignment({
     required String assignmentId,
     required String studentId,
     required String fileName,
     required int fileSizeBytes,
     required String mimeType,
+    List<int>? fileBytes,
+    String? studentNote,
   }) async {
     if (simulatedDelay > Duration.zero) {
       await Future<void>.delayed(simulatedDelay);
@@ -333,6 +388,7 @@ class MockAssignmentsRepository implements AssignmentsRepository {
       version: 1,
       isReplaced: false,
       isDemonstrationData: true,
+      studentNote: studentNote,
     );
 
     _assignments[index] = assignment.copyWith(submission: newSubmission);
@@ -346,6 +402,8 @@ class MockAssignmentsRepository implements AssignmentsRepository {
     required String fileName,
     required int fileSizeBytes,
     required String mimeType,
+    List<int>? fileBytes,
+    String? studentNote,
   }) async {
     if (simulatedDelay > Duration.zero) {
       await Future<void>.delayed(simulatedDelay);
@@ -387,9 +445,103 @@ class MockAssignmentsRepository implements AssignmentsRepository {
       version: previousVersion + 1,
       isReplaced: true,
       isDemonstrationData: true,
+      studentNote: studentNote,
     );
 
     _assignments[index] = assignment.copyWith(submission: updatedSubmission);
     return updatedSubmission;
+  }
+
+  @override
+  Future<DownloadedBinaryFile> downloadReferenceFile({
+    required String assignmentId,
+  }) async {
+    if (simulatedDelay > Duration.zero) {
+      await Future<void>.delayed(simulatedDelay);
+    }
+    if (shouldSimulateError) {
+      throw Exception('Simulated network error downloading reference attachment.');
+    }
+    return DownloadedBinaryFile(
+      bytes: utf8.encode('%PDF-1.4 Mock Assignment Reference Specification Document'),
+      fileName: 'Reference_Assignment_$assignmentId.pdf',
+      contentType: 'application/pdf',
+      contentLength: 52,
+    );
+  }
+
+  @override
+  Future<DownloadedBinaryFile> downloadSubmissionFile({
+    required String assignmentId,
+  }) async {
+    if (simulatedDelay > Duration.zero) {
+      await Future<void>.delayed(simulatedDelay);
+    }
+    if (shouldSimulateError) {
+      throw Exception('Simulated network error downloading submitted file.');
+    }
+    final index = _assignments.indexWhere((a) => a.id == assignmentId);
+    final fileName = index != -1 && _assignments[index].submission != null
+        ? _assignments[index].submission!.fileName
+        : 'Submission_$assignmentId.pdf';
+
+    return DownloadedBinaryFile(
+      bytes: utf8.encode('%PDF-1.4 Mock Student Submitted Artifact'),
+      fileName: fileName,
+      contentType: 'application/pdf',
+      contentLength: 42,
+    );
+  }
+
+  @override
+  Future<List<StudentSubmissionHistoryItem>> getSubmissionHistory({
+    required String assignmentId,
+  }) async {
+    if (simulatedDelay > Duration.zero) {
+      await Future<void>.delayed(simulatedDelay);
+    }
+    if (shouldSimulateError) {
+      throw Exception('Simulated network error fetching submission history.');
+    }
+    final index = _assignments.indexWhere((a) => a.id == assignmentId);
+    if (index != -1 &&
+        _assignments[index].submission != null &&
+        _assignments[index].submission!.isReplaced) {
+      return [
+        StudentSubmissionHistoryItem(
+          historyId: 1,
+          assignmentSubmissionId: 10,
+          assignmentId:
+              int.tryParse(assignmentId.replaceAll(RegExp(r'[^0-9]'), '')) ??
+                  101,
+          fileName: 'Previous_Draft_v1.pdf',
+          fileSizeBytes: 2048576,
+          mimeType: 'application/pdf',
+          submittedAt: DateTime.now().subtract(const Duration(days: 2)),
+          replacedAt: DateTime.now().subtract(const Duration(days: 1)),
+          studentNote: 'First version of the assignment.',
+        ),
+      ];
+    }
+    return const [];
+  }
+
+  @override
+  Future<DownloadedBinaryFile> downloadHistoricalSubmissionFile({
+    required String assignmentId,
+    required int historyId,
+  }) async {
+    if (simulatedDelay > Duration.zero) {
+      await Future<void>.delayed(simulatedDelay);
+    }
+    if (shouldSimulateError) {
+      throw Exception('Simulated network error downloading historical submission.');
+    }
+    return DownloadedBinaryFile(
+      bytes: utf8.encode('%PDF-1.4 Mock Historical Submission Version $historyId'),
+      fileName: 'Historical_Submission_${assignmentId}_h$historyId.pdf',
+      contentType: 'application/pdf',
+      contentLength: 47,
+    );
   }
 }

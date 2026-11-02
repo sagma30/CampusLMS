@@ -3,6 +3,7 @@ package com.campuslms.teacher;
 import com.campuslms.dto.assignment.AssignmentStatusBreakdownResponse;
 import com.campuslms.dto.assignment.CreateAssignmentRequest;
 import com.campuslms.dto.assignment.ReviewSubmissionRequest;
+import com.campuslms.dto.teacher.TeacherCourseOfferingResponse;
 import com.campuslms.entity.*;
 import com.campuslms.repository.*;
 import com.campuslms.service.TeacherAssignmentService;
@@ -442,5 +443,72 @@ class TeacherAssignmentServiceTest {
 
         assertEquals(BigDecimal.valueOf(100), submission.getScore());
         verify(assignmentSubmissionRepository, times(1)).save(submission);
+    }
+
+    @Test
+    @DisplayName("getAssignedCourses returns course offerings for authorized teacher")
+    void getAssignedCourses_ReturnsCourses_WhenAuthorized() {
+        Long userId = 100L;
+        when(teacherProfileRepository.findByUserId(userId)).thenReturn(Optional.of(teacherProfile));
+
+        Course course = new Course();
+        course.setId(1L);
+        course.setCode("CS-301");
+        course.setName("Core Java Programming");
+
+        AcademicYear year = new AcademicYear();
+        year.setName("2026-2027");
+
+        Semester sem = new Semester();
+        sem.setSemesterNumber(5);
+
+        Program prog = new Program();
+        prog.setName("BCA");
+
+        AcademicTerm term = new AcademicTerm();
+        term.setAcademicYear(year);
+        term.setSemester(sem);
+        term.setProgram(prog);
+
+        CourseOffering offering = new CourseOffering();
+        offering.setId(50L);
+        offering.setCourse(course);
+        offering.setAcademicTerm(term);
+
+        CourseTeacher ct = new CourseTeacher();
+        ct.setId(10L);
+        ct.setCourseOffering(offering);
+        ct.setTeacherProfile(teacherProfile);
+        ct.setIsPrimary(true);
+
+        when(courseTeacherRepository.findWithDetailsByTeacherProfileId(teacherProfile.getId()))
+                .thenReturn(List.of(ct));
+        when(enrollmentRepository.countByCourseOfferingIdAndStatus(50L, "ACTIVE"))
+                .thenReturn(25L);
+
+        List<TeacherCourseOfferingResponse> result = service.getAssignedCourses(userId);
+
+        assertNotNull(result);
+        assertEquals(1, result.size());
+        TeacherCourseOfferingResponse item = result.get(0);
+        assertEquals(50L, item.courseOfferingId());
+        assertEquals("CS-301", item.courseCode());
+        assertEquals("Core Java Programming", item.courseTitle());
+        assertEquals("2026-2027 Sem 5", item.termName());
+        assertEquals("BCA", item.programName());
+        assertEquals(25, item.enrolledCount());
+        assertTrue(item.isPrimary());
+    }
+
+    @Test
+    @DisplayName("getAssignedCourses throws AccessDeniedException when user is not faculty")
+    void getAssignedCourses_ThrowsAccessDenied_WhenUserNotTeacher() {
+        Long userId = 999L;
+        when(teacherProfileRepository.findByUserId(userId)).thenReturn(Optional.empty());
+
+        assertThrows(org.springframework.security.access.AccessDeniedException.class, () ->
+                service.getAssignedCourses(userId)
+        );
+        verify(courseTeacherRepository, never()).findWithDetailsByTeacherProfileId(any());
     }
 }

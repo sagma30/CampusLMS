@@ -22,6 +22,11 @@ spring:
     baseline-on-migrate: false
     locations: classpath:db/migration
 
+  servlet:
+    multipart:
+      max-file-size: 20MB
+      max-request-size: 25MB
+
 server:
   port: ${PORT:8080}
 
@@ -29,4 +34,12 @@ app:
   jwt:
     secret: ${JWT_SECRET:}
     expiration-seconds: ${JWT_EXPIRATION_SECONDS:86400}
+  storage:
+    provider: ${FILE_STORAGE_PROVIDER:local}
+    base-path: ${STORAGE_BASE_PATH:./storage/campuslms}
+    supabase:
+      url: ${SUPABASE_URL:}
+      service-role-key: ${SUPABASE_SERVICE_ROLE_KEY:}
+      bucket: ${SUPABASE_STORAGE_BUCKET:campuslms-private}
+
 

@@ -60,7 +60,10 @@ void main() {
 
       await tester.pumpWidget(
         MaterialApp(
-          home: AssignmentSubmitScreen(assignment: pendingAssignment),
+          home: AssignmentSubmitScreen(
+            assignment: pendingAssignment,
+            availableFiles: DemoPickableFile.sampleFiles,
+          ),
         ),
       );
       await tester.pumpAndSettle();
@@ -96,7 +99,10 @@ void main() {
 
       await tester.pumpWidget(
         MaterialApp(
-          home: AssignmentSubmitScreen(assignment: pendingAssignment),
+          home: AssignmentSubmitScreen(
+            assignment: pendingAssignment,
+            availableFiles: DemoPickableFile.sampleFiles,
+          ),
         ),
       );
       await tester.pumpAndSettle();
@@ -120,7 +126,10 @@ void main() {
 
       await tester.pumpWidget(
         MaterialApp(
-          home: AssignmentSubmitScreen(assignment: pendingAssignment),
+          home: AssignmentSubmitScreen(
+            assignment: pendingAssignment,
+            availableFiles: DemoPickableFile.sampleFiles,
+          ),
         ),
       );
       await tester.pumpAndSettle();
@@ -144,7 +153,10 @@ void main() {
 
       await tester.pumpWidget(
         MaterialApp(
-          home: AssignmentSubmitScreen(assignment: pendingAssignment),
+          home: AssignmentSubmitScreen(
+            assignment: pendingAssignment,
+            availableFiles: DemoPickableFile.sampleFiles,
+          ),
         ),
       );
       await tester.pumpAndSettle();
@@ -171,6 +183,7 @@ void main() {
           home: AssignmentSubmitScreen(
             assignment: pendingAssignment,
             initialSelectedFile: DemoPickableFile.sampleFiles[0], // PDF
+            availableFiles: DemoPickableFile.sampleFiles,
           ),
         ),
       );
@@ -195,7 +208,10 @@ void main() {
 
       await tester.pumpWidget(
         MaterialApp(
-          home: AssignmentSubmitScreen(assignment: pendingAssignment),
+          home: AssignmentSubmitScreen(
+            assignment: pendingAssignment,
+            availableFiles: DemoPickableFile.sampleFiles,
+          ),
         ),
       );
       await tester.pumpAndSettle();
@@ -227,7 +243,10 @@ void main() {
 
       await tester.pumpWidget(
         MaterialApp(
-          home: AssignmentSubmitScreen(assignment: pendingAssignment),
+          home: AssignmentSubmitScreen(
+            assignment: pendingAssignment,
+            availableFiles: DemoPickableFile.sampleFiles,
+          ),
         ),
       );
       await tester.pumpAndSettle();

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:frontend/src/core/services/document_picker_service.dart';
 import 'package:frontend/src/core/theme/app_colors.dart';
 import 'package:frontend/src/core/theme/app_typography.dart';
 import 'package:frontend/src/features/assignments/models/assignment_models.dart';
@@ -17,6 +18,7 @@ class AssignmentSubmitScreen extends StatefulWidget {
   final List<DemoPickableFile>? availableFiles;
   final DemoPickableFile? initialSelectedFile;
   final OnSubmitContinueCallback? onContinue;
+  final DocumentPickerService documentPicker;
 
   const AssignmentSubmitScreen({
     super.key,
@@ -25,6 +27,7 @@ class AssignmentSubmitScreen extends StatefulWidget {
     this.availableFiles,
     this.initialSelectedFile,
     this.onContinue,
+    this.documentPicker = const NativeDocumentPickerService(),
   });
 
   @override
@@ -307,6 +310,55 @@ class _AssignmentSubmitScreenState extends State<AssignmentSubmitScreen> {
     });
   }
 
+  Future<void> _handleChooseFile() async {
+    if (widget.availableFiles != null && widget.availableFiles!.isNotEmpty) {
+      _openFileChooser();
+      return;
+    }
+
+    try {
+      final doc = await widget.documentPicker.pickDocument(
+        allowedExtensions: const ['pdf', 'docx', 'pptx', 'ppt'],
+      );
+      if (doc == null) {
+        // Selection cancelled by user; retain current state cleanly
+        return;
+      }
+      _handleSelectedDocument(doc);
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _validationError = e is DocumentPickerException
+              ? e.message
+              : 'Failed to access selected file. Please try again.';
+        });
+      }
+    }
+  }
+
+  void _handleSelectedDocument(SelectedDocument doc) {
+    if (!doc.isFormatAllowed) {
+      setState(() {
+        _validationError =
+            'File "${doc.name}" has an unsupported format. Allowed formats: PDF, DOCX, PPT, PPTX.';
+      });
+      return;
+    }
+
+    if (!doc.isSizeAllowed) {
+      setState(() {
+        _validationError =
+            'File "${doc.name}" (${doc.formattedSize}) exceeds the maximum 20 MB limit.';
+      });
+      return;
+    }
+
+    setState(() {
+      _selectedFile = doc.toPickableFile();
+      _validationError = null;
+    });
+  }
+
   void _clearSelectedFile() {
     setState(() {
       _selectedFile = null;
@@ -520,7 +572,7 @@ class _AssignmentSubmitScreenState extends State<AssignmentSubmitScreen> {
           child: InkWell(
             key: const Key('assignment_upload_dropzone'),
             borderRadius: BorderRadius.circular(16),
-            onTap: canSubmit ? _openFileChooser : null,
+            onTap: canSubmit ? _handleChooseFile : null,
             child: Container(
               width: double.infinity,
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 32),
@@ -744,7 +796,7 @@ class _AssignmentSubmitScreenState extends State<AssignmentSubmitScreen> {
                   padding: const EdgeInsets.symmetric(horizontal: 8),
                   minimumSize: const Size(0, 36),
                 ),
-                onPressed: _openFileChooser,
+                onPressed: _handleChooseFile,
                 icon: const Icon(
                   Icons.swap_horiz_rounded,
                   size: 18,

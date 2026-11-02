@@ -17,6 +17,12 @@ abstract class TeacherAttendanceRepository {
     required List<AttendanceSubmissionItem> records,
     String? correctionReason,
   });
+
+  /// Retrieves assigned course offerings for the authenticated teacher.
+  Future<List<TeacherCourseOption>> getAssignedCourseOfferings();
+
+  /// Creates a new lecture session.
+  Future<TeacherLectureSession> createLectureSession(CreateLectureSessionPayload payload);
 }
 
 /// Production implementation of [TeacherAttendanceRepository] utilizing Spring Boot APIs.
@@ -95,4 +101,37 @@ class HttpTeacherAttendanceRepository implements TeacherAttendanceRepository {
     }
     throw MalformedResponseException('Expected response object from /api/teacher/lectures/$lectureSessionId/attendance');
   }
+
+  @override
+  Future<List<TeacherCourseOption>> getAssignedCourseOfferings() async {
+    final headers = await _getAuthHeaders();
+    final response = await apiClient.get(
+      '/api/teacher/lectures/assigned-courses',
+      headers: headers,
+    );
+
+    if (response is List) {
+      return response
+          .whereType<Map<String, dynamic>>()
+          .map((item) => TeacherCourseOption.fromJson(item))
+          .toList();
+    }
+    throw const MalformedResponseException('Expected a list of assigned courses from /api/teacher/lectures/assigned-courses');
+  }
+
+  @override
+  Future<TeacherLectureSession> createLectureSession(CreateLectureSessionPayload payload) async {
+    final headers = await _getAuthHeaders();
+    final response = await apiClient.post(
+      '/api/teacher/lectures',
+      headers: headers,
+      body: payload.toJson(),
+    );
+
+    if (response is Map<String, dynamic>) {
+      return TeacherLectureSession.fromJson(response);
+    }
+    throw const MalformedResponseException('Expected created lecture session object from /api/teacher/lectures');
+  }
 }
+

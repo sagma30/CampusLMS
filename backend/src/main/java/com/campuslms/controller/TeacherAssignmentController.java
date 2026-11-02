@@ -1,6 +1,7 @@
 package com.campuslms.controller;
 
 import com.campuslms.dto.assignment.*;
+import com.campuslms.dto.teacher.TeacherCourseOfferingResponse;
 import com.campuslms.security.UserPrincipal;
 import com.campuslms.service.TeacherAssignmentService;
 import jakarta.validation.Valid;
@@ -14,6 +15,8 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.bind.MethodArgumentNotValidException;
 import com.campuslms.storage.StorageException;
 
 import java.util.List;
@@ -29,6 +32,16 @@ public class TeacherAssignmentController {
 
     public TeacherAssignmentController(TeacherAssignmentService teacherAssignmentService) {
         this.teacherAssignmentService = teacherAssignmentService;
+    }
+
+    @GetMapping("/courses")
+    public ResponseEntity<List<TeacherCourseOfferingResponse>> getAssignedCourses(
+            @AuthenticationPrincipal UserPrincipal principal
+    ) {
+        List<TeacherCourseOfferingResponse> response = teacherAssignmentService.getAssignedCourses(
+                principal.getUserId()
+        );
+        return ResponseEntity.ok(response);
     }
 
     @GetMapping("/courses/{offeringId}/assignments")
@@ -197,6 +210,22 @@ public class TeacherAssignmentController {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Map.of(
                 "error", "Bad Request",
                 "message", ex.getMessage() != null ? ex.getMessage() : "File operation failed"
+        ));
+    }
+
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ResponseEntity<Map<String, String>> handleValidation(MethodArgumentNotValidException ex) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Map.of(
+                "error", "Bad Request",
+                "message", "Validation failed for request"
+        ));
+    }
+
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<Map<String, String>> handleMaxUploadSize(MaxUploadSizeExceededException ex) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Map.of(
+                "error", "Bad Request",
+                "message", "Uploaded file exceeds the maximum permitted limit of 20 MB."
         ));
     }
 }

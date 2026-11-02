@@ -328,5 +328,151 @@ void main() {
         throwsA(isA<NetworkException>()),
       );
     });
+
+    test('getAssignedCourseOfferings parses assigned courses successfully', () async {
+      final mockClient = MockClient((request) async {
+        expect(request.url.path, '/api/teacher/lectures/assigned-courses');
+        expect(request.headers['Authorization'], 'Bearer valid.teacher.jwt.token');
+
+        return http.Response(
+          jsonEncode([
+            {
+              'courseOfferingId': 200,
+              'courseCode': 'MCA101',
+              'courseTitle': 'Data Structures & Algorithms',
+              'termName': 'MCA Sem 1 - 2026',
+              'enrolledCount': 45,
+            },
+            {
+              'courseOfferingId': 201,
+              'courseCode': 'MCA102',
+              'courseTitle': 'Database Systems',
+              'termName': 'MCA Sem 1 - 2026',
+              'enrolledCount': 40,
+            },
+          ]),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      });
+
+      final repo = HttpTeacherAttendanceRepository(
+        apiClient: ApiClient(client: mockClient, baseUrl: 'http://localhost:8080/api'),
+        tokenStorage: tokenStorage,
+      );
+
+      final courses = await repo.getAssignedCourseOfferings();
+      expect(courses.length, 2);
+      expect(courses[0].courseOfferingId, 200);
+      expect(courses[0].courseCode, 'MCA101');
+      expect(courses[0].courseTitle, 'Data Structures & Algorithms');
+      expect(courses[0].enrolledCount, 45);
+      expect(courses[1].courseOfferingId, 201);
+      expect(courses[1].courseCode, 'MCA102');
+    });
+
+    test('createLectureSession sends payload and parses scheduled session response', () async {
+      final mockClient = MockClient((request) async {
+        expect(request.url.path, '/api/teacher/lectures');
+        expect(request.headers['Authorization'], 'Bearer valid.teacher.jwt.token');
+        final decoded = jsonDecode(request.body) as Map<String, dynamic>;
+        expect(decoded['courseOfferingId'], 200);
+        expect(decoded['sessionDate'], '2026-10-24');
+        expect(decoded['startTime'], '09:00:00');
+        expect(decoded['endTime'], '10:00:00');
+
+        return http.Response(
+          jsonEncode({
+            'lectureSessionId': 501,
+            'courseOfferingId': 200,
+            'courseCode': 'MCA101',
+            'courseTitle': 'Data Structures & Algorithms',
+            'sessionDate': '2026-10-24',
+            'startTime': '09:00:00',
+            'endTime': '10:00:00',
+            'status': 'SCHEDULED',
+            'room': null,
+            'enrolledCount': 45,
+            'markedCount': 0,
+          }),
+          201,
+          headers: {'content-type': 'application/json'},
+        );
+      });
+
+      final repo = HttpTeacherAttendanceRepository(
+        apiClient: ApiClient(client: mockClient, baseUrl: 'http://localhost:8080/api'),
+        tokenStorage: tokenStorage,
+      );
+
+      final session = await repo.createLectureSession(
+        const CreateLectureSessionPayload(
+          courseOfferingId: 200,
+          sessionDate: '2026-10-24',
+          startTime: '09:00:00',
+          endTime: '10:00:00',
+        ),
+      );
+
+      expect(session.lectureSessionId, 501);
+      expect(session.status, 'SCHEDULED');
+      expect(session.courseCode, 'MCA101');
+      expect(session.isAttendanceRecorded, isFalse);
+    });
+
+    test('createLectureSession throws ConflictException on overlapping session', () async {
+      final mockClient = MockClient((request) async {
+        return http.Response(
+          jsonEncode({'error': 'Conflict', 'message': 'A lecture session already exists for this course offering in this time slot'}),
+          409,
+          headers: {'content-type': 'application/json'},
+        );
+      });
+
+      final repo = HttpTeacherAttendanceRepository(
+        apiClient: ApiClient(client: mockClient, baseUrl: 'http://localhost:8080/api'),
+        tokenStorage: tokenStorage,
+      );
+
+      expect(
+        () => repo.createLectureSession(
+          const CreateLectureSessionPayload(
+            courseOfferingId: 200,
+            sessionDate: '2026-10-24',
+            startTime: '09:00:00',
+            endTime: '10:00:00',
+          ),
+        ),
+        throwsA(isA<ConflictException>()),
+      );
+    });
+
+    test('createLectureSession throws ForbiddenException when unassigned teacher', () async {
+      final mockClient = MockClient((request) async {
+        return http.Response(
+          jsonEncode({'error': 'Forbidden', 'message': 'You are not authorized to create sessions for this course'}),
+          403,
+          headers: {'content-type': 'application/json'},
+        );
+      });
+
+      final repo = HttpTeacherAttendanceRepository(
+        apiClient: ApiClient(client: mockClient, baseUrl: 'http://localhost:8080/api'),
+        tokenStorage: tokenStorage,
+      );
+
+      expect(
+        () => repo.createLectureSession(
+          const CreateLectureSessionPayload(
+            courseOfferingId: 999,
+            sessionDate: '2026-10-24',
+            startTime: '09:00:00',
+            endTime: '10:00:00',
+          ),
+        ),
+        throwsA(isA<ForbiddenException>()),
+      );
+    });
   });
 }
+

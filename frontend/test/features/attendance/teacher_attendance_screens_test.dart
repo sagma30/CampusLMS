@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/src/core/network/api_exceptions.dart';
 import 'package:frontend/src/features/attendance/models/teacher_attendance_models.dart';
 import 'package:frontend/src/features/attendance/repositories/teacher_attendance_repository.dart';
+import 'package:frontend/src/features/attendance/teacher_create_lecture_dialog.dart';
 import 'package:frontend/src/features/attendance/teacher_roster_attendance_screen.dart';
 import 'package:frontend/src/features/dashboard/teacher_dashboard_screen.dart';
 
@@ -11,6 +12,8 @@ class MockTeacherAttendanceRepo implements TeacherAttendanceRepository {
   List<TeacherLectureSession> lecturesToReturn;
   TeacherLectureRoster? rosterToReturn;
   TeacherAttendanceSubmissionResult? submissionResultToReturn;
+  List<TeacherCourseOption> courseOptionsToReturn;
+  TeacherLectureSession? sessionCreatedToReturn;
 
   bool shouldThrowOnLectures = false;
   Exception? lectureException;
@@ -21,15 +24,25 @@ class MockTeacherAttendanceRepo implements TeacherAttendanceRepository {
   bool shouldThrowOnSubmit = false;
   Exception? submitException;
 
+  bool shouldThrowOnCourses = false;
+  Exception? coursesException;
+
+  bool shouldThrowOnCreateSession = false;
+  Exception? createSessionException;
+
   int submitCallCount = 0;
   List<AttendanceSubmissionItem>? lastSubmittedRecords;
   String? lastCorrectionReason;
+  CreateLectureSessionPayload? lastCreatedPayload;
 
   MockTeacherAttendanceRepo({
     List<TeacherLectureSession>? lectures,
     this.rosterToReturn,
     this.submissionResultToReturn,
-  }) : lecturesToReturn = lectures ?? [];
+    List<TeacherCourseOption>? courseOptions,
+    this.sessionCreatedToReturn,
+  })  : lecturesToReturn = lectures ?? [],
+        courseOptionsToReturn = courseOptions ?? [];
 
   @override
   Future<List<TeacherLectureSession>> getAuthorizedLectures() async {
@@ -71,6 +84,36 @@ class MockTeacherAttendanceRepo implements TeacherAttendanceRepository {
           presentCount: records.where((r) => r.status == 'PRESENT').length,
           absentCount: records.where((r) => r.status == 'ABSENT').length,
           message: 'Attendance successfully recorded',
+        );
+  }
+
+  @override
+  Future<List<TeacherCourseOption>> getAssignedCourseOfferings() async {
+    if (shouldThrowOnCourses) {
+      throw coursesException ?? const ServerException('Simulated courses error');
+    }
+    return courseOptionsToReturn;
+  }
+
+  @override
+  Future<TeacherLectureSession> createLectureSession(CreateLectureSessionPayload payload) async {
+    lastCreatedPayload = payload;
+    if (shouldThrowOnCreateSession) {
+      throw createSessionException ?? const ServerException('Simulated create error');
+    }
+    return sessionCreatedToReturn ??
+        TeacherLectureSession(
+          lectureSessionId: 501,
+          courseOfferingId: payload.courseOfferingId,
+          courseCode: 'MCA101',
+          courseTitle: 'Data Structures & Algorithms',
+          sessionDate: DateTime.parse(payload.sessionDate),
+          startTime: payload.startTime,
+          endTime: payload.endTime,
+          status: 'SCHEDULED',
+          room: null,
+          enrolledCount: 2,
+          markedCount: 0,
         );
   }
 }
@@ -324,6 +367,12 @@ void main() {
       await tester.pumpAndSettle();
 
       // Enter optional correction reason
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('correction_reason_input')),
+        100.0,
+      );
+      await tester.pumpAndSettle();
+
       await tester.enterText(find.byKey(const Key('correction_reason_input')), 'Testing submission');
       await tester.pumpAndSettle();
 
@@ -368,4 +417,100 @@ void main() {
       expect(find.textContaining('7-day correction window has expired'), findsOneWidget);
     });
   });
+
+  group('TeacherCreateLectureDialog & Session Creation Flow', () {
+    final sampleCourseOptions = [
+      const TeacherCourseOption(
+        courseOfferingId: 200,
+        courseCode: 'MCA101',
+        courseTitle: 'Data Structures & Algorithms',
+        termName: 'MCA Sem 1 - 2026',
+        enrolledCount: 45,
+      ),
+      const TeacherCourseOption(
+        courseOfferingId: 201,
+        courseCode: 'MCA102',
+        courseTitle: 'Database Systems',
+        termName: 'MCA Sem 1 - 2026',
+        enrolledCount: 40,
+      ),
+    ];
+
+    testWidgets('TeacherCreateLectureDialog loads assigned courses, renders form, and submits session', (WidgetTester tester) async {
+      final repo = MockTeacherAttendanceRepo(courseOptions: sampleCourseOptions);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: TeacherCreateLectureDialog(repository: repo),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('New Lecture Session'), findsOneWidget);
+      expect(find.byKey(const Key('create_lecture_course_dropdown')), findsOneWidget);
+      expect(find.textContaining('MCA101'), findsOneWidget);
+      expect(find.byKey(const Key('create_lecture_submit_button')), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('create_lecture_submit_button')));
+      await tester.pumpAndSettle();
+
+      expect(repo.lastCreatedPayload, isNotNull);
+      expect(repo.lastCreatedPayload?.courseOfferingId, 200);
+      expect(repo.lastCreatedPayload?.startTime, '09:00:00');
+      expect(repo.lastCreatedPayload?.endTime, '10:00:00');
+    });
+
+    testWidgets('TeacherCreateLectureDialog displays conflict error banner when time slot overlaps', (WidgetTester tester) async {
+      final repo = MockTeacherAttendanceRepo(courseOptions: sampleCourseOptions);
+      repo.shouldThrowOnCreateSession = true;
+      repo.createSessionException = const ConflictException(
+        'A lecture session already exists for this course offering in this time slot',
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: TeacherCreateLectureDialog(repository: repo),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('create_lecture_submit_button')));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('create_lecture_error_banner')), findsOneWidget);
+      expect(find.textContaining('already exists for this course offering'), findsOneWidget);
+    });
+
+    testWidgets('TeacherDashboardScreen shows New Lecture button and opens dialog', (WidgetTester tester) async {
+      final repo = MockTeacherAttendanceRepo(
+        lectures: [sampleLecture],
+        courseOptions: sampleCourseOptions,
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: TeacherDashboardScreen(
+            teacherIdentifier: 'FAC-2026-001',
+            teacherName: 'Prof. Sharma',
+            attendanceRepository: repo,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final newLectureBtn = find.byKey(const Key('teacher_create_lecture_button'));
+      expect(newLectureBtn, findsOneWidget);
+
+      await tester.tap(newLectureBtn);
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('teacher_create_lecture_dialog')), findsOneWidget);
+      expect(find.text('New Lecture Session'), findsOneWidget);
+    });
+  });
 }
+

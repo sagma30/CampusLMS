@@ -26,6 +26,13 @@ class _FakeTeacherAttendanceRepo implements TeacherAttendanceRepository {
     String? correctionReason,
   }) async =>
       throw UnimplementedError();
+
+  @override
+  Future<List<TeacherCourseOption>> getAssignedCourseOfferings() async => [];
+
+  @override
+  Future<TeacherLectureSession> createLectureSession(CreateLectureSessionPayload payload) async =>
+      throw UnimplementedError();
 }
 
 void main() {

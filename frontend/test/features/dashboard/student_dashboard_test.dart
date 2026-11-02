@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:frontend/src/core/network/api_client.dart';
 import 'package:frontend/src/features/assignments/assignment_detail_screen.dart';
 import 'package:frontend/src/features/assignments/course_assignments_list_screen.dart';
 import 'package:frontend/src/features/assignments/models/assignment_models.dart';
@@ -1051,6 +1052,164 @@ void main() {
       expect(find.byKey(const Key('profile_error_view')), findsNothing);
       expect(find.text('Welcome back, Rohan'), findsOneWidget);
     });
+
+    test('AssignmentSummaryData.fromAssignmentItem correctly maps courseHeader, dueBadge, and deadlineText', () {
+      final now = DateTime(2026, 10, 20, 10, 0);
+
+      // Due today
+      final todayItem = AssignmentItem(
+        id: '42',
+        courseOfferingId: 'offering-cs101',
+        courseCode: 'CS-101',
+        courseTitle: 'Data Structures',
+        title: 'Binary Tree Lab',
+        description: 'Implement AVL balancing',
+        deadline: DateTime(2026, 10, 20, 23, 59),
+        teacherName: 'Prof. Sharma',
+      );
+      final todaySummary = AssignmentSummaryData.fromAssignmentItem(todayItem, now: now);
+      expect(todaySummary.courseHeader, 'DATA STRUCTURES • CS-101');
+      expect(todaySummary.dueBadge, 'Due Today');
+      expect(todaySummary.deadlineText, '11:59 PM');
+      expect(todaySummary.assignmentId, '42');
+
+      // Due tomorrow
+      final tomorrowItem = AssignmentItem(
+        id: '43',
+        courseOfferingId: 'offering-cs101',
+        courseCode: 'CS-101',
+        courseTitle: 'Data Structures',
+        title: 'Graph Traversal',
+        description: 'BFS & DFS',
+        deadline: DateTime(2026, 10, 21, 14, 30),
+        teacherName: 'Prof. Sharma',
+      );
+      final tomorrowSummary = AssignmentSummaryData.fromAssignmentItem(tomorrowItem, now: now);
+      expect(tomorrowSummary.dueBadge, 'Due Tomorrow');
+      expect(tomorrowSummary.deadlineText, '2:30 PM');
+
+      // Due in 5 days
+      final distantItem = AssignmentItem(
+        id: '44',
+        courseOfferingId: 'offering-cs101',
+        courseCode: 'CS-101',
+        courseTitle: 'Data Structures',
+        title: 'B-Tree Analysis',
+        description: 'Disk storage simulation',
+        deadline: DateTime(2026, 10, 25, 9, 0),
+        teacherName: 'Prof. Sharma',
+      );
+      final distantSummary = AssignmentSummaryData.fromAssignmentItem(distantItem, now: now);
+      expect(distantSummary.dueBadge, 'Due in 4d');
+      expect(distantSummary.deadlineText, '25 Oct · 9:00 AM');
+
+      // Overdue
+      final overdueItem = AssignmentItem(
+        id: '45',
+        courseOfferingId: 'offering-cs101',
+        courseCode: 'CS-101',
+        courseTitle: 'Data Structures',
+        title: 'Recursion Quiz',
+        description: 'Fibonacci & Hanoi',
+        deadline: DateTime(2026, 10, 19, 12, 0),
+        teacherName: 'Prof. Sharma',
+      );
+      final overdueSummary = AssignmentSummaryData.fromAssignmentItem(overdueItem, now: now);
+      expect(overdueSummary.dueBadge, 'Overdue');
+    });
+
+    testWidgets('StudentNavigationShell renders empty state card when no assignments are pending', (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(800, 1600);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: StudentNavigationShell(
+            currentStudentId: 'student-saniya',
+            assignmentsRepository: _MissingAssignmentRepository(overviewItems: []),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('assignment_empty_card')), findsOneWidget);
+      expect(find.text('All caught up!'), findsOneWidget);
+      expect(find.text('No pending assignments due.'), findsOneWidget);
+      expect(find.text('0 Pending'), findsOneWidget);
+      expect(find.byKey(const Key('assignment_submit_button')), findsNothing);
+    });
+
+    testWidgets('StudentNavigationShell handles assignments overview error and recovers via retry', (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(800, 1600);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      final failableRepo = _LiveTestAssignmentsRepo(shouldFailOverview: true);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: StudentNavigationShell(
+            currentStudentId: 'student-saniya',
+            assignmentsRepository: failableRepo,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('assignment_error_view')), findsOneWidget);
+      expect(find.text('Assignments Unavailable'), findsOneWidget);
+      expect(find.byKey(const Key('assignment_retry_button')), findsOneWidget);
+
+      failableRepo.shouldFailOverview = false;
+      await tester.tap(find.byKey(const Key('assignment_retry_button')));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('assignment_error_view')), findsNothing);
+      expect(find.byKey(const Key('assignment_summary_card')), findsOneWidget);
+      expect(find.text('Live Compiler Lab'), findsOneWidget);
+    });
+
+    testWidgets('Tapping the assignment card inkwell navigates to AssignmentDetailScreen with live numeric ID', (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(800, 1600);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      final repo = _LiveTestAssignmentsRepo(
+        assignmentToReturn: AssignmentItem(
+          id: '42',
+          courseOfferingId: 'offering-cs101',
+          courseCode: 'CS-101',
+          courseTitle: 'Compiler Architecture',
+          title: 'Live Compiler Lab',
+          description: 'Lexical analysis & parsing',
+          deadline: DateTime.now().add(const Duration(days: 3)),
+          teacherName: 'Dr. Ramesh',
+          isDemonstrationData: false,
+        ),
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: StudentNavigationShell(
+            currentStudentId: 'student-saniya',
+            assignmentsRepository: repo,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final cardInkWell = find.byKey(const Key('assignment_card_inkwell'));
+      expect(cardInkWell, findsOneWidget);
+
+      await tester.ensureVisible(cardInkWell);
+      await tester.tap(cardInkWell);
+      await tester.pumpAndSettle();
+
+      expect(find.byType(AssignmentDetailScreen), findsOneWidget);
+      expect(find.text('Live Compiler Lab'), findsWidgets);
+      expect(repo.lastRequestedDetailId, '42');
+    });
   });
 }
 
@@ -1145,7 +1304,28 @@ class _MissingMaterialRepository implements StudyMaterialsRepository {
 }
 
 class _MissingAssignmentRepository implements AssignmentsRepository {
-  const _MissingAssignmentRepository();
+  final List<AssignmentItem>? overviewItems;
+  const _MissingAssignmentRepository({this.overviewItems});
+
+  @override
+  Future<List<AssignmentItem>> getAssignmentsOverview() async =>
+      overviewItems ??
+      [
+        AssignmentItem(
+          id: 'asgn-uiux-1',
+          courseOfferingId: 'offering-mj302',
+          courseCode: 'MJ-302',
+          courseTitle: 'UI/UX Design',
+          unitNumber: 3,
+          title: 'Interactive Mobile Wireframes',
+          description: 'Figma prototype submission & specs',
+          deadline: DateTime.now().add(const Duration(days: 2)),
+          maxScore: 20.0,
+          teacherName: 'Mrs. Shubhangi Phade',
+          submission: null,
+          isDemonstrationData: false,
+        ),
+      ];
 
   @override
   Future<List<AssignmentItem>> getAssignmentsForCourse({required String courseOfferingId}) async => const [];
@@ -1163,6 +1343,8 @@ class _MissingAssignmentRepository implements AssignmentsRepository {
     required String fileName,
     required int fileSizeBytes,
     required String mimeType,
+    List<int>? fileBytes,
+    String? studentNote,
   }) async {
     throw UnimplementedError();
   }
@@ -1174,13 +1356,51 @@ class _MissingAssignmentRepository implements AssignmentsRepository {
     required String fileName,
     required int fileSizeBytes,
     required String mimeType,
+    List<int>? fileBytes,
+    String? studentNote,
   }) async {
     throw UnimplementedError();
   }
+
+  @override
+  Future<DownloadedBinaryFile> downloadReferenceFile({required String assignmentId}) async =>
+      throw UnimplementedError();
+
+  @override
+  Future<DownloadedBinaryFile> downloadSubmissionFile({required String assignmentId}) async =>
+      throw UnimplementedError();
+
+  @override
+  Future<List<StudentSubmissionHistoryItem>> getSubmissionHistory({required String assignmentId}) async =>
+      const [];
+
+  @override
+  Future<DownloadedBinaryFile> downloadHistoricalSubmissionFile({required String assignmentId, required int historyId}) async =>
+      throw UnimplementedError();
 }
 
 class _ErrorAssignmentRepository implements AssignmentsRepository {
   const _ErrorAssignmentRepository();
+
+  @override
+  Future<List<AssignmentItem>> getAssignmentsOverview() async {
+    return [
+      AssignmentItem(
+        id: 'asgn-uiux-1',
+        courseOfferingId: 'offering-mj302',
+        courseCode: 'MJ-302',
+        courseTitle: 'UI/UX Design',
+        unitNumber: 3,
+        title: 'Interactive Mobile Wireframes',
+        description: 'Figma prototype submission & specs',
+        deadline: DateTime.now().add(const Duration(days: 2)),
+        maxScore: 20.0,
+        teacherName: 'Mrs. Shubhangi Phade',
+        submission: null,
+        isDemonstrationData: false,
+      ),
+    ];
+  }
 
   @override
   Future<List<AssignmentItem>> getAssignmentsForCourse({required String courseOfferingId}) async => const [];
@@ -1200,6 +1420,8 @@ class _ErrorAssignmentRepository implements AssignmentsRepository {
     required String fileName,
     required int fileSizeBytes,
     required String mimeType,
+    List<int>? fileBytes,
+    String? studentNote,
   }) async {
     throw UnimplementedError();
   }
@@ -1211,9 +1433,27 @@ class _ErrorAssignmentRepository implements AssignmentsRepository {
     required String fileName,
     required int fileSizeBytes,
     required String mimeType,
+    List<int>? fileBytes,
+    String? studentNote,
   }) async {
     throw UnimplementedError();
   }
+
+  @override
+  Future<DownloadedBinaryFile> downloadReferenceFile({required String assignmentId}) async =>
+      throw UnimplementedError();
+
+  @override
+  Future<DownloadedBinaryFile> downloadSubmissionFile({required String assignmentId}) async =>
+      throw UnimplementedError();
+
+  @override
+  Future<List<StudentSubmissionHistoryItem>> getSubmissionHistory({required String assignmentId}) async =>
+      const [];
+
+  @override
+  Future<DownloadedBinaryFile> downloadHistoricalSubmissionFile({required String assignmentId, required int historyId}) async =>
+      throw UnimplementedError();
 }
 
 class _StaticAttendanceRepository implements AttendanceRepository {
@@ -1275,4 +1515,97 @@ class _FailingAttendanceRepository implements AttendanceRepository {
 
   @override
   Future<List<LectureSessionRecord>> getSubjectHistory({required String studentId, required String courseOfferingId, AttendanceFilter filter = AttendanceFilter.all}) async => const [];
+}
+
+class _LiveTestAssignmentsRepo implements AssignmentsRepository {
+  bool shouldFailOverview;
+  AssignmentItem? assignmentToReturn;
+  String? lastRequestedDetailId;
+
+  _LiveTestAssignmentsRepo({
+    this.shouldFailOverview = false,
+    this.assignmentToReturn,
+  });
+
+  @override
+  Future<List<AssignmentItem>> getAssignmentsOverview() async {
+    if (shouldFailOverview) {
+      throw Exception('Network error during assignments overview');
+    }
+    return [
+      assignmentToReturn ??
+          AssignmentItem(
+            id: '42',
+            courseOfferingId: 'offering-cs101',
+            courseCode: 'CS-101',
+            courseTitle: 'Compiler Architecture',
+            title: 'Live Compiler Lab',
+            description: 'Lexical analysis & parsing',
+            deadline: DateTime.now().add(const Duration(days: 3)),
+            teacherName: 'Dr. Ramesh',
+            isDemonstrationData: false,
+          ),
+    ];
+  }
+
+  @override
+  Future<AssignmentItem?> getAssignmentDetails({required String assignmentId}) async {
+    lastRequestedDetailId = assignmentId;
+    return assignmentToReturn ??
+        AssignmentItem(
+          id: assignmentId,
+          courseOfferingId: 'offering-cs101',
+          courseCode: 'CS-101',
+          courseTitle: 'Compiler Architecture',
+          title: 'Live Compiler Lab',
+          description: 'Lexical analysis & parsing',
+          deadline: DateTime.now().add(const Duration(days: 3)),
+          teacherName: 'Dr. Ramesh',
+          isDemonstrationData: false,
+        );
+  }
+
+  @override
+  Future<List<AssignmentItem>> getAssignmentsForCourse({required String courseOfferingId}) async => const [];
+
+  @override
+  Future<List<AssignmentItem>> getAssignmentsForUnit({required String courseOfferingId, required int unitNumber}) async => const [];
+
+  @override
+  Future<AssignmentSubmissionItem> submitAssignment({
+    required String assignmentId,
+    required String studentId,
+    required String fileName,
+    required int fileSizeBytes,
+    required String mimeType,
+    List<int>? fileBytes,
+    String? studentNote,
+  }) async => throw UnimplementedError();
+
+  @override
+  Future<AssignmentSubmissionItem> replaceSubmission({
+    required String assignmentId,
+    required String studentId,
+    required String fileName,
+    required int fileSizeBytes,
+    required String mimeType,
+    List<int>? fileBytes,
+    String? studentNote,
+  }) async => throw UnimplementedError();
+
+  @override
+  Future<DownloadedBinaryFile> downloadReferenceFile({required String assignmentId}) async =>
+      throw UnimplementedError();
+
+  @override
+  Future<DownloadedBinaryFile> downloadSubmissionFile({required String assignmentId}) async =>
+      throw UnimplementedError();
+
+  @override
+  Future<List<StudentSubmissionHistoryItem>> getSubmissionHistory({required String assignmentId}) async =>
+      const [];
+
+  @override
+  Future<DownloadedBinaryFile> downloadHistoricalSubmissionFile({required String assignmentId, required int historyId}) async =>
+      throw UnimplementedError();
 }

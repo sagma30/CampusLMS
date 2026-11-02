@@ -35,10 +35,10 @@ public class LectureSession {
     private LocalTime endTime;
 
     @Column(nullable = false, length = 20)
-    private String status = "CONDUCTED";
+    private String status = "SCHEDULED";
 
-    @Column(name = "conducted_at", nullable = false, updatable = false)
-    private Instant conductedAt = Instant.now();
+    @Column(name = "conducted_at")
+    private Instant conductedAt;
 
     public LectureSession() {}
 

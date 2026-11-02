@@ -2,6 +2,7 @@ package com.campuslms.teacher;
 
 import com.campuslms.controller.TeacherAssignmentController;
 import com.campuslms.dto.assignment.*;
+import com.campuslms.dto.teacher.TeacherCourseOfferingResponse;
 import com.campuslms.entity.*;
 import com.campuslms.repository.*;
 import com.campuslms.security.JwtService;
@@ -487,5 +488,104 @@ class TeacherAssignmentControllerIntegrationTest {
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.error").value("Not Found"))
                 .andExpect(jsonPath("$.message").value("Submission not found: 777"));
+    }
+
+    @Test
+    @DisplayName("GET /api/teacher/courses returns 200 OK with teacher's assigned course offerings")
+    void getAssignedCourses_Success() throws Exception {
+        TeacherCourseOfferingResponse offering = new TeacherCourseOfferingResponse(
+                50L,
+                "CS-301",
+                "Core Java Programming",
+                "2026-2027 Sem 5",
+                "BCA",
+                45,
+                true
+        );
+
+        when(teacherAssignmentService.getAssignedCourses(eq(20L)))
+                .thenReturn(List.of(offering));
+
+        mockMvc.perform(get("/api/teacher/courses")
+                        .header("Authorization", "Bearer " + teacherToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].courseOfferingId").value(50))
+                .andExpect(jsonPath("$[0].courseCode").value("CS-301"))
+                .andExpect(jsonPath("$[0].courseTitle").value("Core Java Programming"))
+                .andExpect(jsonPath("$[0].termName").value("2026-2027 Sem 5"))
+                .andExpect(jsonPath("$[0].programName").value("BCA"))
+                .andExpect(jsonPath("$[0].enrolledCount").value(45))
+                .andExpect(jsonPath("$[0].isPrimary").value(true));
+    }
+
+    @Test
+    @DisplayName("GET /api/teacher/courses rejects student with 403 Forbidden")
+    void getAssignedCourses_ForbiddenForStudent() throws Exception {
+        mockMvc.perform(get("/api/teacher/courses")
+                        .header("Authorization", "Bearer " + studentToken))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("POST /api/teacher/courses/{offeringId}/assignments with multipart reference file succeeds")
+    void createAssignmentMultipart_Success() throws Exception {
+        CreateAssignmentRequest request = new CreateAssignmentRequest(
+                "Interactive Mobile Wireframes",
+                "Assignment instructions",
+                Instant.now().plus(7, ChronoUnit.DAYS),
+                BigDecimal.valueOf(20),
+                4L
+        );
+
+        TeacherAssignmentDetailResponse detail = new TeacherAssignmentDetailResponse(
+                202L, 50L, "CS-301", "Core Java Programming", "Fall 2026", "BCA", "Sem 5",
+                4, "Unit 4", "Interactive Mobile Wireframes", "Assignment instructions",
+                Instant.now().plus(7, ChronoUnit.DAYS), BigDecimal.valueOf(20),
+                "Spec.pdf", 1024L, "application/pdf", 45, 0, 45, 0, 0, "ACTIVE"
+        );
+
+        when(teacherAssignmentService.createAssignment(eq(20L), eq(50L), any(CreateAssignmentRequest.class), any()))
+                .thenReturn(detail);
+
+        org.springframework.mock.web.MockMultipartFile requestPart = new org.springframework.mock.web.MockMultipartFile(
+                "request", "", "application/json", objectMapper.writeValueAsBytes(request)
+        );
+        org.springframework.mock.web.MockMultipartFile filePart = new org.springframework.mock.web.MockMultipartFile(
+                "referenceFile", "Spec.pdf", "application/pdf", "%PDF-1.4 sample content".getBytes()
+        );
+
+        mockMvc.perform(multipart("/api/teacher/courses/50/assignments")
+                        .file(requestPart)
+                        .file(filePart)
+                        .header("Authorization", "Bearer " + teacherToken))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").value(202))
+                .andExpect(jsonPath("$.referenceFileName").value("Spec.pdf"));
+    }
+
+    @Test
+    @DisplayName("POST /api/teacher/courses/{offeringId}/assignments handles MaxUploadSizeExceededException cleanly")
+    void createAssignmentMultipart_MaxUploadSizeExceeded() throws Exception {
+        CreateAssignmentRequest request = new CreateAssignmentRequest(
+                "Oversized Assignment", "Testing max upload size", Instant.now().plus(7, ChronoUnit.DAYS),
+                BigDecimal.valueOf(20), 4L
+        );
+        org.springframework.mock.web.MockMultipartFile requestPart = new org.springframework.mock.web.MockMultipartFile(
+                "request", "", "application/json", objectMapper.writeValueAsBytes(request)
+        );
+        org.springframework.mock.web.MockMultipartFile filePart = new org.springframework.mock.web.MockMultipartFile(
+                "referenceFile", "Huge.pdf", "application/pdf", new byte[10]
+        );
+
+        when(teacherAssignmentService.createAssignment(any(), any(), any(), any()))
+                .thenThrow(new org.springframework.web.multipart.MaxUploadSizeExceededException(25 * 1024 * 1024));
+
+        mockMvc.perform(multipart("/api/teacher/courses/50/assignments")
+                        .file(requestPart)
+                        .file(filePart)
+                        .header("Authorization", "Bearer " + teacherToken))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("Bad Request"))
+                .andExpect(jsonPath("$.message").value("Uploaded file exceeds the maximum permitted limit of 20 MB."));
     }
 }

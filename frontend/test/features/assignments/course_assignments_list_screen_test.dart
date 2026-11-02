@@ -297,7 +297,7 @@ void main() {
   });
 }
 
-class _ControlledAssignmentsRepository implements AssignmentsRepository {
+class _ControlledAssignmentsRepository extends MockAssignmentsRepository {
   final bool Function() shouldFail;
   final List<AssignmentItem> data;
 
@@ -310,6 +310,14 @@ class _ControlledAssignmentsRepository implements AssignmentsRepository {
   Future<List<AssignmentItem>> getAssignmentsForCourse({
     required String courseOfferingId,
   }) async {
+    if (shouldFail()) {
+      throw Exception('Simulated network failure');
+    }
+    return data;
+  }
+
+  @override
+  Future<List<AssignmentItem>> getAssignmentsOverview() async {
     if (shouldFail()) {
       throw Exception('Simulated network failure');
     }
@@ -338,6 +346,8 @@ class _ControlledAssignmentsRepository implements AssignmentsRepository {
     required String fileName,
     required int fileSizeBytes,
     required String mimeType,
+    List<int>? fileBytes,
+    String? studentNote,
   }) async {
     throw UnimplementedError();
   }
@@ -349,6 +359,8 @@ class _ControlledAssignmentsRepository implements AssignmentsRepository {
     required String fileName,
     required int fileSizeBytes,
     required String mimeType,
+    List<int>? fileBytes,
+    String? studentNote,
   }) async {
     throw UnimplementedError();
   }

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:frontend/src/core/theme/app_colors.dart';
 import 'package:frontend/src/core/theme/app_typography.dart';
 import 'package:frontend/src/core/network/api_exceptions.dart';
+import 'package:frontend/src/features/assignments/repositories/teacher_assignments_repository.dart';
 import 'package:frontend/src/features/attendance/repositories/teacher_attendance_repository.dart';
 import 'package:frontend/src/features/dashboard/teacher_dashboard_screen.dart';
 import 'package:frontend/src/features/profile/models/teacher_profile_model.dart';
@@ -19,6 +20,7 @@ class TeacherNavigationShell extends StatefulWidget {
   final String teacherIdentifier;
   final String teacherName;
   final TeacherAttendanceRepository attendanceRepository;
+  final TeacherAssignmentsRepository assignmentsRepository;
   final TeacherProfileRepository profileRepository;
   final VoidCallback? onSignOut;
   final int initialIndex;
@@ -28,6 +30,7 @@ class TeacherNavigationShell extends StatefulWidget {
     required this.teacherIdentifier,
     this.teacherName = 'Faculty Member',
     required this.attendanceRepository,
+    this.assignmentsRepository = const MockTeacherAssignmentsRepository(),
     this.profileRepository = const MockTeacherProfileRepository(),
     this.onSignOut,
     this.initialIndex = 0,
@@ -166,6 +169,7 @@ class _TeacherNavigationShellState extends State<TeacherNavigationShell> {
                     ? _liveProfile!.departmentCode
                     : null),
             attendanceRepository: widget.attendanceRepository,
+            assignmentsRepository: widget.assignmentsRepository,
             onSignOut: widget.onSignOut,
             onScheduleTap: () => _onTabSelected(2),
             onTeachingsTap: () => _onTabSelected(1),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:frontend/src/core/network/api_exceptions.dart';
 import 'package:frontend/src/core/theme/app_colors.dart';
 import 'package:frontend/src/core/theme/app_typography.dart';
 import 'package:frontend/src/features/assignments/models/assignment_models.dart';
@@ -30,8 +31,15 @@ class SubmissionConfirmationScreen extends StatefulWidget {
 
 class _SubmissionConfirmationScreenState
     extends State<SubmissionConfirmationScreen> {
+  final TextEditingController _noteController = TextEditingController();
   bool _isSubmitting = false;
   String? _submissionError;
+
+  @override
+  void dispose() {
+    _noteController.dispose();
+    super.dispose();
+  }
 
   bool get _isReplacement => widget.assignment.submission != null;
 
@@ -254,6 +262,9 @@ class _SubmissionConfirmationScreenState
 
     try {
       AssignmentSubmissionItem result;
+      final note = _noteController.text.trim().isNotEmpty
+          ? _noteController.text.trim()
+          : null;
 
       if (_isReplacement) {
         result = await widget.repository.replaceSubmission(
@@ -262,6 +273,8 @@ class _SubmissionConfirmationScreenState
           fileName: widget.selectedFile.name,
           fileSizeBytes: widget.selectedFile.sizeBytes,
           mimeType: widget.selectedFile.mimeType,
+          fileBytes: widget.selectedFile.resolvedBytes,
+          studentNote: note,
         );
       } else {
         result = await widget.repository.submitAssignment(
@@ -270,6 +283,8 @@ class _SubmissionConfirmationScreenState
           fileName: widget.selectedFile.name,
           fileSizeBytes: widget.selectedFile.sizeBytes,
           mimeType: widget.selectedFile.mimeType,
+          fileBytes: widget.selectedFile.resolvedBytes,
+          studentNote: note,
         );
       }
 
@@ -282,6 +297,12 @@ class _SubmissionConfirmationScreenState
 
       // Pop confirmation screen and submit screen back to AssignmentDetailScreen with success
       Navigator.of(context).pop(result);
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _isSubmitting = false;
+        _submissionError = e.message;
+      });
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -314,6 +335,8 @@ class _SubmissionConfirmationScreenState
                     _buildSelectedFileSection(),
                     const SizedBox(height: 20),
                     _buildDocumentPreviewSection(),
+                    const SizedBox(height: 20),
+                    _buildStudentNoteSection(),
                     const SizedBox(height: 24),
                     _buildReadyToSubmitPrompt(),
                     if (_submissionError != null) ...[
@@ -722,6 +745,57 @@ class _SubmissionConfirmationScreenState
                   ),
                 ],
               ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildStudentNoteSection() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'NOTE FOR INSTRUCTOR (OPTIONAL)',
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+            color: Color(0xFF64748B),
+            letterSpacing: 0.5,
+          ),
+        ),
+        const SizedBox(height: 8),
+        TextField(
+          key: const Key('confirmation_student_note_input'),
+          controller: _noteController,
+          enabled: !_isSubmitting,
+          maxLines: 3,
+          minLines: 2,
+          style: const TextStyle(
+            fontSize: 13.5,
+            color: AppColors.textNavy,
+          ),
+          decoration: InputDecoration(
+            hintText: 'Add an optional note (e.g. key highlights, assumptions)...',
+            hintStyle: const TextStyle(
+              fontSize: 13,
+              color: AppColors.textMuted,
+            ),
+            filled: true,
+            fillColor: Colors.white,
+            contentPadding: const EdgeInsets.all(12),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: const BorderSide(color: Color(0xFF1E3A8A), width: 1.5),
             ),
           ),
         ),

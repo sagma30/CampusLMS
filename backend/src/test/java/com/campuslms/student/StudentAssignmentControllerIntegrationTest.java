@@ -494,4 +494,22 @@ class StudentAssignmentControllerIntegrationTest {
                 .andExpect(jsonPath("$.error").value("Bad Request"))
                 .andExpect(jsonPath("$.message").value("File content does not match PDF signature (%PDF). Rejected disguised file: disguised_malware.pdf"));
     }
+
+    @Test
+    @DisplayName("POST /api/student/assignments/{id}/submissions handles MaxUploadSizeExceededException cleanly")
+    void submitInitialAssignment_MaxUploadSizeExceeded() throws Exception {
+        MockMultipartFile file = new MockMultipartFile(
+                "file", "large_video.pdf", "application/pdf", new byte[10]
+        );
+
+        when(studentAssignmentService.submitInitialAssignment(eq(30L), eq(101L), any(), any()))
+                .thenThrow(new org.springframework.web.multipart.MaxUploadSizeExceededException(25 * 1024 * 1024));
+
+        mockMvc.perform(multipart("/api/student/assignments/101/submissions")
+                        .file(file)
+                        .header("Authorization", "Bearer " + studentToken))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("Bad Request"))
+                .andExpect(jsonPath("$.message").value("Uploaded file exceeds the maximum permitted limit of 20 MB."));
+    }
 }
