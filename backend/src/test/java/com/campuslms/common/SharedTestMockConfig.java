@@ -59,4 +59,28 @@ public class SharedTestMockConfig {
     public EnrollmentRepository defaultMockEnrollmentRepository() {
         return Mockito.mock(EnrollmentRepository.class);
     }
+
+    @Bean
+    @ConditionalOnMissingBean
+    public AttendanceDeadlineExtensionRepository defaultMockAttendanceDeadlineExtensionRepository() {
+        return Mockito.mock(AttendanceDeadlineExtensionRepository.class);
+    }
+
+    @Bean
+    @ConditionalOnMissingBean
+    public LectureSessionRepository defaultMockLectureSessionRepository() {
+        return Mockito.mock(LectureSessionRepository.class);
+    }
+
+    @Bean
+    @ConditionalOnMissingBean
+    public AttendanceRecordRepository defaultMockAttendanceRecordRepository() {
+        return Mockito.mock(AttendanceRecordRepository.class);
+    }
+
+    @Bean
+    @ConditionalOnMissingBean
+    public AttendanceAuditLogRepository defaultMockAttendanceAuditLogRepository() {
+        return Mockito.mock(AttendanceAuditLogRepository.class);
+    }
 }

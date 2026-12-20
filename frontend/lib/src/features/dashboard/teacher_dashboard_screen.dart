@@ -110,7 +110,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
   }
 
   void _openRosterScreen(TeacherLectureSession lecture) async {
-    final bool? refreshed = await Navigator.of(context).push<bool>(
+    await Navigator.of(context).push<bool>(
       MaterialPageRoute(
         builder: (_) => TeacherRosterAttendanceScreen(
           lectureSessionId: lecture.lectureSessionId,

@@ -53,7 +53,8 @@ class FlywayMigrationVerificationTest {
             "campus_events",
             "course_curricula",
             "curriculum_units",
-            "curriculum_topics"
+            "curriculum_topics",
+            "attendance_deadline_extensions"
     );
 
     @BeforeEach
@@ -67,8 +68,8 @@ class FlywayMigrationVerificationTest {
     }
 
     @Test
-    @DisplayName("MIGR-01: Exactly 27 application tables exist in the public schema")
-    void verifyAll27TablesCreated() {
+    @DisplayName("MIGR-01: Exactly 28 application tables exist in the public schema")
+    void verifyAll28TablesCreated() {
         String sql = """
                 SELECT table_name
                 FROM information_schema.tables
@@ -80,13 +81,13 @@ class FlywayMigrationVerificationTest {
 
         List<String> actualTables = jdbcTemplate.queryForList(sql, String.class);
 
-        assertEquals(27, actualTables.size(), "Expected exactly 27 application tables, but found: " + actualTables.size());
+        assertEquals(28, actualTables.size(), "Expected exactly 28 application tables, but found: " + actualTables.size());
         assertTrue(actualTables.containsAll(EXPECTED_TABLES), "Missing tables: " + EXPECTED_TABLES.stream()
                 .filter(t -> !actualTables.contains(t)).toList());
     }
 
     @Test
-    @DisplayName("MIGR-02: All 27 tables use BIGINT IDENTITY as their primary key named 'id'")
+    @DisplayName("MIGR-02: All 28 tables use BIGINT IDENTITY as their primary key named 'id'")
     void verifyPrimaryKeysAndDataTypes() {
         String sql = """
                 SELECT c.table_name, c.column_name, c.data_type, c.is_identity
@@ -101,7 +102,7 @@ class FlywayMigrationVerificationTest {
 
         List<Map<String, Object>> pkColumns = jdbcTemplate.queryForList(sql);
 
-        assertEquals(27, pkColumns.size(), "Each of the 27 tables must have exactly one primary key column");
+        assertEquals(28, pkColumns.size(), "Each of the 28 tables must have exactly one primary key column");
 
         for (Map<String, Object> pk : pkColumns) {
             String tableName = (String) pk.get("table_name");
@@ -150,6 +151,8 @@ class FlywayMigrationVerificationTest {
         assertForeignKeyExists(foreignKeys, "curriculum_topics", "unit_id", "curriculum_units");
         assertForeignKeyExists(foreignKeys, "course_offerings", "curriculum_id", "course_curricula");
         assertForeignKeyExists(foreignKeys, "departments", "head_teacher_id", "teacher_profiles");
+        assertForeignKeyExists(foreignKeys, "attendance_deadline_extensions", "lecture_session_id", "lecture_sessions");
+        assertForeignKeyExists(foreignKeys, "attendance_deadline_extensions", "granted_by_user_id", "users");
     }
 
     @Test

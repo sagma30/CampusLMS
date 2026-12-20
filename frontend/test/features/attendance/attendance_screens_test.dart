@@ -387,6 +387,54 @@ void main() {
         findsOneWidget,
       );
     });
+
+    testWidgets('Live subject suppresses footer disclaimer while demo subject shows it',
+        (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(800, 2400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      // 1. Live Subject
+      final liveSubject = SubjectAttendance(
+        courseOfferingId: '1',
+        courseCode: 'CS101',
+        courseTitle: 'Java Programming',
+        teacherName: 'Prof. Sharma',
+        attendedSessions: 2,
+        totalSessions: 3,
+        recentSessionRecords: const [],
+        isDemonstrationData: false,
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: SubjectAttendanceDetailScreen(
+            subject: liveSubject,
+            studentId: 'STU-2026-002',
+            repository: const MockAttendanceRepository(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('subject_detail_footer_disclaimer')), findsNothing);
+      expect(find.byKey(const Key('subject_detail_demo_notice')), findsNothing);
+
+      // 2. Demo Subject
+      await tester.pumpWidget(
+        MaterialApp(
+          home: SubjectAttendanceDetailScreen(
+            subject: testSubject, // testSubject has isDemonstrationData = true
+            studentId: 'student-saniya',
+            repository: const MockAttendanceRepository(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('subject_detail_footer_disclaimer')), findsOneWidget);
+      expect(find.byKey(const Key('subject_detail_demo_notice')), findsOneWidget);
+    });
   });
 
   group('AttendanceHistoryScreen Tests', () {
@@ -620,6 +668,177 @@ void main() {
         find.textContaining('Unable to refresh latest history records. Preserving cached logs.'),
         findsOneWidget,
       );
+    });
+
+    testWidgets(
+        'Dynamically groups records by month/year in descending order without duplicating headers',
+        (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(800, 2400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      final nov1 = LectureSessionRecord(
+        id: 'nov-1',
+        courseOfferingId: '1',
+        sessionNumber: 4,
+        topicTitle: 'Java Concurrency',
+        sessionDate: DateTime(2026, 11, 2, 10, 0),
+        startTime: '10:00 AM',
+        endTime: '11:00 AM',
+        status: SessionAttendanceStatus.present,
+        sessionType: 'Theory',
+        room: 'Room 402',
+        teacherName: 'Prof. Sharma',
+        isDemonstrationData: false,
+      );
+
+      final nov2 = LectureSessionRecord(
+        id: 'nov-2',
+        courseOfferingId: '1',
+        sessionNumber: 3,
+        topicTitle: 'Java Memory Model',
+        sessionDate: DateTime(2026, 11, 1, 10, 0),
+        startTime: '10:00 AM',
+        endTime: '11:00 AM',
+        status: SessionAttendanceStatus.present,
+        sessionType: 'Theory',
+        room: 'Room 402',
+        teacherName: 'Prof. Sharma',
+        isDemonstrationData: false,
+      );
+
+      final oct1 = LectureSessionRecord(
+        id: 'oct-1',
+        courseOfferingId: '1',
+        sessionNumber: 2,
+        topicTitle: 'Java Collections',
+        sessionDate: DateTime(2026, 10, 12, 10, 0),
+        startTime: '10:00 AM',
+        endTime: '11:00 AM',
+        status: SessionAttendanceStatus.absent,
+        sessionType: 'Theory',
+        room: 'Room 402',
+        teacherName: 'Prof. Sharma',
+        isDemonstrationData: false,
+      );
+
+      final liveSubject = SubjectAttendance(
+        courseOfferingId: '1',
+        courseCode: 'CS101',
+        courseTitle: 'Java Programming',
+        teacherName: 'Prof. Sharma',
+        attendedSessions: 2,
+        totalSessions: 3,
+        recentSessionRecords: [nov1, nov2, oct1],
+        isDemonstrationData: false,
+      );
+
+      final fakeRepo = FakeAttendanceRepository();
+      fakeRepo.customHistory = [nov1, nov2, oct1];
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: AttendanceHistoryScreen(
+            subject: liveSubject,
+            studentId: 'STU-2026-002',
+            repository: fakeRepo,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // November header exists once with 2 lectures
+      expect(find.byKey(const Key('month_header_NOVEMBER 2026')), findsOneWidget);
+      expect(find.text('NOVEMBER 2026'), findsOneWidget);
+      expect(find.text('2 lectures'), findsOneWidget);
+
+      // October header exists once with 1 lecture
+      expect(find.byKey(const Key('month_header_OCTOBER 2026')), findsOneWidget);
+      expect(find.text('OCTOBER 2026'), findsOneWidget);
+      expect(find.text('1 lecture'), findsOneWidget);
+
+      // Verify descending order: November header appears above October header
+      final novOffset = tester.getTopLeft(find.byKey(const Key('month_header_NOVEMBER 2026'))).dy;
+      final octOffset = tester.getTopLeft(find.byKey(const Key('month_header_OCTOBER 2026'))).dy;
+      expect(novOffset < octOffset, isTrue);
+
+      // No hardcoded "SEPTEMBER 2026" or "Sample records"
+      expect(find.text('SEPTEMBER 2026'), findsNothing);
+      expect(find.text('Sample records'), findsNothing);
+
+      // Live data suppresses the fictional demonstration disclaimer
+      expect(find.byKey(const Key('attendance_history_demo_notice')), findsNothing);
+      expect(find.byKey(const Key('attendance_history_footer_disclaimer')), findsNothing);
+      expect(find.textContaining('Fictional academic demonstration'), findsNothing);
+
+      // Filter by Absent: November disappears, October shows 1 lecture
+      await tester.tap(find.byKey(const Key('filter_absent')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('NOVEMBER 2026'), findsNothing);
+      expect(find.text('OCTOBER 2026'), findsOneWidget);
+      expect(find.byType(LectureSessionHistoryTile), findsOneWidget);
+
+      // Filter by Present: November shows 2 lectures, October disappears
+      await tester.tap(find.byKey(const Key('filter_present')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('NOVEMBER 2026'), findsOneWidget);
+      expect(find.text('2 lectures'), findsOneWidget);
+      expect(find.text('OCTOBER 2026'), findsNothing);
+      expect(find.byType(LectureSessionHistoryTile), findsNWidgets(2));
+    });
+
+    testWidgets('Demonstration subject displays footer and top demonstration disclaimers',
+        (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(800, 2400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      final demoSession = LectureSessionRecord(
+        id: 'demo-1',
+        courseOfferingId: '1',
+        sessionNumber: 1,
+        topicTitle: 'Demo Session',
+        sessionDate: DateTime(2026, 11, 2),
+        startTime: '10:00 AM',
+        endTime: '11:00 AM',
+        status: SessionAttendanceStatus.present,
+        sessionType: 'Theory',
+        room: 'Room 101',
+        teacherName: 'Prof. Demo',
+        isDemonstrationData: true,
+      );
+
+      final demoSubject = SubjectAttendance(
+        courseOfferingId: '1',
+        courseCode: 'CS101',
+        courseTitle: 'Demo Programming',
+        teacherName: 'Prof. Demo',
+        attendedSessions: 1,
+        totalSessions: 1,
+        recentSessionRecords: [demoSession],
+        isDemonstrationData: true,
+      );
+
+      final fakeRepo = FakeAttendanceRepository();
+      fakeRepo.customHistory = [demoSession];
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: AttendanceHistoryScreen(
+            subject: demoSubject,
+            studentId: 'student-saniya',
+            repository: fakeRepo,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Demo disclaimers are visible
+      expect(find.byKey(const Key('attendance_history_demo_notice')), findsOneWidget);
+      expect(find.byKey(const Key('attendance_history_footer_disclaimer')), findsOneWidget);
+      expect(find.textContaining('Fictional academic demonstration'), findsOneWidget);
     });
   });
 }

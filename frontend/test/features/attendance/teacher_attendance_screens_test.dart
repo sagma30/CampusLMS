@@ -370,6 +370,7 @@ void main() {
       await tester.scrollUntilVisible(
         find.byKey(const Key('correction_reason_input')),
         100.0,
+        scrollable: find.byType(Scrollable).first,
       );
       await tester.pumpAndSettle();
 

@@ -23,7 +23,8 @@ spring:
 
 app:
   jwt:
-    secret: 9f8a3c2e1b4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f
+    # Synthetic test-only signing key (>= 32 bytes). Never use in production.
+    secret: test-only-synthetic-jwt-signing-key-do-not-use-in-prod-0000
     expiration-seconds: 3600
   storage:
     provider: local

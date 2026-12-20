@@ -15,6 +15,7 @@ import 'package:frontend/src/features/auth/models/auth_models.dart';
 import 'package:frontend/src/features/auth/services/auth_api_service.dart';
 import 'package:frontend/src/features/admin/screens/admin_dashboard_screen.dart';
 import 'package:frontend/src/features/dashboard/teacher_dashboard_screen.dart';
+import 'package:frontend/src/features/navigation/admin_navigation_shell.dart';
 import 'package:frontend/src/features/navigation/student_navigation_shell.dart';
 
 void main() {
@@ -354,7 +355,7 @@ void main() {
       expect(find.text('TCH-2026-001'), findsOneWidget);
     });
 
-    testWidgets('Successful admin login opens AdminDashboardScreen without opening student dashboard', (WidgetTester tester) async {
+    testWidgets('Successful admin login opens AdminNavigationShell without opening student dashboard', (WidgetTester tester) async {
       final mockClient = MockClient((request) async {
         return http.Response(
           jsonEncode({
@@ -389,11 +390,23 @@ void main() {
       // Student shell must NOT be opened
       expect(find.byType(StudentNavigationShell), findsNothing);
 
-      // Admin dashboard MUST be opened
-      expect(find.byType(AdminDashboardScreen), findsOneWidget);
-      expect(find.text('Administrator Portal'), findsOneWidget);
-      expect(find.text('Signed in as admin@campus.edu'), findsOneWidget);
+      // Admin navigation shell MUST be opened with 4-tab navigation and home view
+      expect(find.byType(AdminNavigationShell), findsOneWidget);
+      expect(find.text('MET INSTITUTE • ADMIN PORTAL'), findsOneWidget);
+      expect(find.byKey(const Key('admin_bottom_navigation_bar')), findsOneWidget);
+      expect(find.byKey(const Key('admin_home_tab_view')), findsOneWidget);
+
+      // Users tab exposes student provisioning controls
+      await tester.tap(find.text('Users'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('admin_users_tab_view')), findsOneWidget);
       expect(find.byKey(const Key('admin_provision_student_button')), findsOneWidget);
+
+      // Profile tab displays the authenticated admin identifier
+      await tester.tap(find.text('Profile'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('admin_profile_tab_view')), findsOneWidget);
+      expect(find.text('admin@campus.edu • Administrator Portal'), findsOneWidget);
     });
 
     testWidgets('Unsupported role login shows unsupported role notice dialog without opening dashboards', (WidgetTester tester) async {

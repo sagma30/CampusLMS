@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:frontend/src/core/network/websocket_service.dart';
 import 'package:frontend/src/core/theme/app_scroll_behavior.dart';
 import 'package:frontend/src/features/auth/forgot_password_screen.dart';
 import 'package:frontend/src/features/auth/login_screen.dart';
@@ -10,9 +11,10 @@ import 'package:frontend/src/features/auth/services/auth_api_service.dart';
 import 'package:frontend/src/features/attendance/repositories/attendance_repository.dart';
 import 'package:frontend/src/features/attendance/repositories/teacher_attendance_repository.dart';
 import 'package:frontend/src/features/admin/repositories/admin_academic_structure_repository.dart';
+import 'package:frontend/src/features/admin/repositories/admin_attendance_deadline_repository.dart';
 import 'package:frontend/src/features/admin/repositories/admin_student_repository.dart';
 import 'package:frontend/src/features/admin/repositories/admin_teacher_repository.dart';
-import 'package:frontend/src/features/admin/screens/admin_dashboard_screen.dart';
+import 'package:frontend/src/features/navigation/admin_navigation_shell.dart';
 import 'package:frontend/src/features/navigation/teacher_navigation_shell.dart';
 import 'package:frontend/src/features/assignments/repositories/assignments_repository.dart';
 import 'package:frontend/src/features/assignments/repositories/teacher_assignments_repository.dart';
@@ -57,10 +59,14 @@ class CampusLmsApp extends StatelessWidget {
                 final String studentId = response.identifier.isNotEmpty
                     ? response.identifier
                     : identifier;
+                final webSocketService = WebSocketService(
+                  tokenStorage: authService.tokenStorage,
+                );
                 Navigator.of(context).push(
                   MaterialPageRoute(
                     builder: (_) => StudentNavigationShell(
                       currentStudentId: studentId,
+                      webSocketService: webSocketService,
                       profileRepository: HttpStudentProfileRepository(
                         apiClient: authService.apiClient,
                         tokenStorage: authService.tokenStorage,
@@ -78,6 +84,7 @@ class CampusLmsApp extends StatelessWidget {
                         tokenStorage: authService.tokenStorage,
                       ),
                       onSignOut: () {
+                        webSocketService.disconnect();
                         authService.logout();
                         Navigator.of(context).pop();
                       },
@@ -117,7 +124,7 @@ class CampusLmsApp extends StatelessWidget {
                     : identifier;
                 Navigator.of(context).push(
                   MaterialPageRoute(
-                    builder: (_) => AdminDashboardScreen(
+                    builder: (_) => AdminNavigationShell(
                       adminIdentifier: adminId,
                       studentRepository: HttpAdminStudentRepository(
                         apiClient: authService.apiClient,
@@ -128,6 +135,10 @@ class CampusLmsApp extends StatelessWidget {
                         tokenStorage: authService.tokenStorage,
                       ),
                       academicStructureRepository: HttpAdminAcademicStructureRepository(
+                        apiClient: authService.apiClient,
+                        tokenStorage: authService.tokenStorage,
+                      ),
+                      attendanceDeadlineRepository: HttpAdminAttendanceDeadlineRepository(
                         apiClient: authService.apiClient,
                         tokenStorage: authService.tokenStorage,
                       ),

@@ -15,6 +15,10 @@ public class LectureRosterResponse {
     private LocalTime endTime;
     private String sessionStatus;
     private List<RosterStudentItem> students;
+    private boolean extensionActive;
+    private java.time.Instant effectiveDeadline;
+    private boolean canSubmit = true;
+    private String extensionReason;
 
     public LectureRosterResponse() {}
 
@@ -30,6 +34,17 @@ public class LectureRosterResponse {
         this.endTime = endTime;
         this.sessionStatus = sessionStatus;
         this.students = students;
+    }
+
+    public LectureRosterResponse(Long lectureSessionId, Long courseOfferingId, String courseCode, String courseTitle,
+                                 LocalDate sessionDate, LocalTime startTime, LocalTime endTime, String sessionStatus,
+                                 List<RosterStudentItem> students,
+                                 boolean extensionActive, java.time.Instant effectiveDeadline, boolean canSubmit, String extensionReason) {
+        this(lectureSessionId, courseOfferingId, courseCode, courseTitle, sessionDate, startTime, endTime, sessionStatus, students);
+        this.extensionActive = extensionActive;
+        this.effectiveDeadline = effectiveDeadline;
+        this.canSubmit = canSubmit;
+        this.extensionReason = extensionReason;
     }
 
     public Long getLectureSessionId() {
@@ -102,5 +117,37 @@ public class LectureRosterResponse {
 
     public void setStudents(List<RosterStudentItem> students) {
         this.students = students;
+    }
+
+    public boolean isExtensionActive() {
+        return extensionActive;
+    }
+
+    public void setExtensionActive(boolean extensionActive) {
+        this.extensionActive = extensionActive;
+    }
+
+    public java.time.Instant getEffectiveDeadline() {
+        return effectiveDeadline;
+    }
+
+    public void setEffectiveDeadline(java.time.Instant effectiveDeadline) {
+        this.effectiveDeadline = effectiveDeadline;
+    }
+
+    public boolean isCanSubmit() {
+        return canSubmit;
+    }
+
+    public void setCanSubmit(boolean canSubmit) {
+        this.canSubmit = canSubmit;
+    }
+
+    public String getExtensionReason() {
+        return extensionReason;
+    }
+
+    public void setExtensionReason(String extensionReason) {
+        this.extensionReason = extensionReason;
     }
 }

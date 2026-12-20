@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:frontend/src/core/network/api_exceptions.dart';
+import 'package:frontend/src/core/network/websocket_service.dart';
 import 'package:frontend/src/core/theme/app_colors.dart';
 import 'package:frontend/src/core/theme/app_typography.dart';
 import 'package:frontend/src/features/attendance/models/attendance_models.dart';
@@ -15,11 +17,13 @@ import 'package:frontend/src/shared/widgets/pill_badge.dart';
 class AttendanceOverviewScreen extends StatefulWidget {
   final String studentId;
   final AttendanceRepository repository;
+  final WebSocketService? webSocketService;
 
   const AttendanceOverviewScreen({
     super.key,
     this.studentId = 'student-saniya',
     this.repository = const MockAttendanceRepository(),
+    this.webSocketService,
   });
 
   @override
@@ -33,11 +37,23 @@ class _AttendanceOverviewScreenState extends State<AttendanceOverviewScreen> {
   String? _initialErrorMessage;
   String? _refreshErrorMessage;
   StudentAttendanceOverview? _overview;
+  StreamSubscription? _wsSubscription;
 
   @override
   void initState() {
     super.initState();
     _loadOverview();
+
+    _wsSubscription = widget.webSocketService?.onAttendanceUpdated.listen((event) {
+      debugPrint('[AttendanceOverview] Real-time event received. Refreshing authoritative overview...');
+      _loadOverview(isRefresh: true);
+    });
+  }
+
+  @override
+  void dispose() {
+    _wsSubscription?.cancel();
+    super.dispose();
   }
 
   @override
@@ -281,6 +297,7 @@ class _AttendanceOverviewScreenState extends State<AttendanceOverviewScreen> {
                         subject: subject,
                         studentId: widget.studentId,
                         repository: widget.repository,
+                        webSocketService: widget.webSocketService,
                       ),
                     ),
                   );

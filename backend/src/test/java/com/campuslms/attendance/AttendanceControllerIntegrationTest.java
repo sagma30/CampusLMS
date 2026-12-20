@@ -77,6 +77,9 @@ class AttendanceControllerIntegrationTest {
     private AttendanceAuditLogRepository attendanceAuditLogRepository;
 
     @MockBean
+    private AttendanceDeadlineExtensionRepository attendanceDeadlineExtensionRepository;
+
+    @MockBean
     private ProgramRepository programRepository;
 
     @MockBean
@@ -436,6 +439,95 @@ class AttendanceControllerIntegrationTest {
                 "Late correction attempt"
         );
 
+        mockMvc.perform(post("/api/teacher/lectures/300/attendance")
+                        .header("Authorization", "Bearer " + teacherToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("7-day correction window has expired")));
+    }
+
+    @Test
+    @DisplayName("New attendance submission for expired lecture (> 7 days) without existing records is rejected (409 Conflict)")
+    void attendance_NewSubmissionExpired_Conflict() throws Exception {
+        // Lecture session 12 days ago with NO prior attendance records (SCHEDULED status)
+        lectureSession.setSessionDate(LocalDate.now().minusDays(12));
+        lectureSession.setStatus("SCHEDULED");
+
+        when(enrollmentRepository.existsByStudentProfileIdAndCourseOfferingIdAndStatus(1L, 200L, "ACTIVE"))
+                .thenReturn(true);
+
+        // Crucial: No existing attendance record exists in database
+        when(attendanceRecordRepository.findByLectureSessionIdAndStudentProfileId(300L, 1L))
+                .thenReturn(Optional.empty());
+
+        RecordAttendanceRequest request = new RecordAttendanceRequest(
+                List.of(new AttendanceItem(1L, "PRESENT")),
+                null
+        );
+
+        mockMvc.perform(post("/api/teacher/lectures/300/attendance")
+                        .header("Authorization", "Bearer " + teacherToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("7-day correction window has expired")));
+
+        // Verify that no records or audits were saved
+        verify(attendanceRecordRepository, never()).save(any(AttendanceRecord.class));
+        verify(attendanceAuditLogRepository, never()).save(any(AttendanceAuditLog.class));
+    }
+
+    @Test
+    @DisplayName("Attendance submission within seven-day window is accepted (200 OK)")
+    void attendance_SubmissionWithin7Days_Success() throws Exception {
+        // Lecture conducted 3 days ago (well within 7-day window)
+        lectureSession.setSessionDate(LocalDate.now().minusDays(3));
+
+        when(enrollmentRepository.existsByStudentProfileIdAndCourseOfferingIdAndStatus(1L, 200L, "ACTIVE"))
+                .thenReturn(true);
+        when(attendanceRecordRepository.findByLectureSessionIdAndStudentProfileId(300L, 1L))
+                .thenReturn(Optional.empty());
+
+        RecordAttendanceRequest request = new RecordAttendanceRequest(
+                List.of(new AttendanceItem(1L, "PRESENT")),
+                null
+        );
+
+        mockMvc.perform(post("/api/teacher/lectures/300/attendance")
+                        .header("Authorization", "Bearer " + teacherToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.presentCount").value(1))
+                .andExpect(jsonPath("$.message").value("Attendance successfully recorded"));
+
+        verify(attendanceRecordRepository, atLeastOnce()).save(any(AttendanceRecord.class));
+    }
+
+    @Test
+    @DisplayName("Boundary verification at seven days: within 7 days succeeds, strictly after 7 days is rejected")
+    void attendance_BoundaryAtSevenDays_SemanticsVerified() throws Exception {
+        when(enrollmentRepository.existsByStudentProfileIdAndCourseOfferingIdAndStatus(1L, 200L, "ACTIVE"))
+                .thenReturn(true);
+        when(attendanceRecordRepository.findByLectureSessionIdAndStudentProfileId(300L, 1L))
+                .thenReturn(Optional.empty());
+
+        RecordAttendanceRequest request = new RecordAttendanceRequest(
+                List.of(new AttendanceItem(1L, "PRESENT")),
+                null
+        );
+
+        // Case 1: Session 6 days ago (strictly < 7 days from now) -> MUST succeed
+        lectureSession.setSessionDate(LocalDate.now().minusDays(6));
+        mockMvc.perform(post("/api/teacher/lectures/300/attendance")
+                        .header("Authorization", "Bearer " + teacherToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isOk());
+
+        // Case 2: Session 8 days ago (strictly > 7 days from now) -> MUST fail with 409 Conflict
+        lectureSession.setSessionDate(LocalDate.now().minusDays(8));
         mockMvc.perform(post("/api/teacher/lectures/300/attendance")
                         .header("Authorization", "Bearer " + teacherToken)
                         .contentType(MediaType.APPLICATION_JSON)

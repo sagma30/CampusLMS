@@ -53,8 +53,8 @@ public class SecurityConfig {
                         })
                 )
                 .authorizeHttpRequests(auth -> auth
-                        // Public endpoints
-                        .requestMatchers("/api/auth/login", "/api/health").permitAll()
+                        // Public endpoints and WebSocket handshakes (authenticated via STOMP CONNECT interceptor)
+                        .requestMatchers("/api/auth/login", "/api/health", "/ws/**", "/ws-sockjs/**").permitAll()
                         // Role-restricted prefixes
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .requestMatchers("/api/faculty/**", "/api/teacher/**").hasRole("TEACHER")

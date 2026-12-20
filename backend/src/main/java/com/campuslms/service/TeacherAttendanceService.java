@@ -3,6 +3,7 @@ package com.campuslms.service;
 import com.campuslms.dto.attendance.*;
 import com.campuslms.entity.*;
 import com.campuslms.repository.*;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,6 +25,8 @@ public class TeacherAttendanceService {
     private final AttendanceRecordRepository attendanceRecordRepository;
     private final AttendanceAuditLogRepository attendanceAuditLogRepository;
     private final CourseOfferingRepository courseOfferingRepository;
+    private final AttendanceDeadlineExtensionRepository attendanceDeadlineExtensionRepository;
+    private final ApplicationEventPublisher eventPublisher;
 
     public TeacherAttendanceService(
             TeacherProfileRepository teacherProfileRepository,
@@ -33,7 +36,9 @@ public class TeacherAttendanceService {
             StudentProfileRepository studentProfileRepository,
             AttendanceRecordRepository attendanceRecordRepository,
             AttendanceAuditLogRepository attendanceAuditLogRepository,
-            CourseOfferingRepository courseOfferingRepository
+            CourseOfferingRepository courseOfferingRepository,
+            AttendanceDeadlineExtensionRepository attendanceDeadlineExtensionRepository,
+            ApplicationEventPublisher eventPublisher
     ) {
         this.teacherProfileRepository = teacherProfileRepository;
         this.lectureSessionRepository = lectureSessionRepository;
@@ -43,12 +48,17 @@ public class TeacherAttendanceService {
         this.attendanceRecordRepository = attendanceRecordRepository;
         this.attendanceAuditLogRepository = attendanceAuditLogRepository;
         this.courseOfferingRepository = courseOfferingRepository;
+        this.attendanceDeadlineExtensionRepository = attendanceDeadlineExtensionRepository;
+        this.eventPublisher = eventPublisher;
     }
 
     @Transactional(readOnly = true)
     public List<TeacherLectureItemResponse> getAuthorizedLectures(Long userId) {
         TeacherProfile teacher = getAuthorizedTeacher(userId);
         List<LectureSession> sessions = lectureSessionRepository.findAuthorizedSessionsForTeacher(teacher.getId());
+
+        Instant now = Instant.now();
+        ZoneId zone = ZoneId.of("Asia/Kolkata");
 
         return sessions.stream().map(session -> {
             Long offeringId = session.getCourseOffering().getId();
@@ -61,6 +71,20 @@ public class TeacherAttendanceService {
             String courseTitle = session.getCourseOffering().getCourse() != null
                     ? session.getCourseOffering().getCourse().getName() : "";
 
+            ZonedDateTime lectureStart = ZonedDateTime.of(
+                    session.getSessionDate(),
+                    session.getStartTime(),
+                    zone
+            );
+            Instant standardDeadline = lectureStart.plusDays(7).toInstant();
+            List<AttendanceDeadlineExtension> activeExtensions = attendanceDeadlineExtensionRepository
+                    .findActiveExtensions(session.getId(), now);
+            boolean extensionActive = !activeExtensions.isEmpty();
+            Instant effectiveDeadline = extensionActive
+                    ? activeExtensions.get(0).getExtendedDeadline()
+                    : standardDeadline;
+            boolean canSubmit = now.isBefore(effectiveDeadline);
+
             return new TeacherLectureItemResponse(
                     session.getId(),
                     offeringId,
@@ -72,7 +96,10 @@ public class TeacherAttendanceService {
                     session.getStatus(),
                     room,
                     enrolledCount,
-                    markedCount
+                    markedCount,
+                    extensionActive,
+                    effectiveDeadline,
+                    canSubmit
             );
         }).collect(Collectors.toList());
     }
@@ -114,6 +141,25 @@ public class TeacherAttendanceService {
         String courseTitle = lectureSession.getCourseOffering().getCourse() != null
                 ? lectureSession.getCourseOffering().getCourse().getName() : "";
 
+        ZoneId zone = ZoneId.of("Asia/Kolkata");
+        Instant now = Instant.now();
+        ZonedDateTime lectureStart = ZonedDateTime.of(
+                lectureSession.getSessionDate(),
+                lectureSession.getStartTime(),
+                zone
+        );
+        Instant standardDeadline = lectureStart.plusDays(7).toInstant();
+        List<AttendanceDeadlineExtension> activeExtensions = attendanceDeadlineExtensionRepository
+                .findActiveExtensions(lectureSessionId, now);
+        boolean extensionActive = !activeExtensions.isEmpty();
+        Instant effectiveDeadline = extensionActive
+                ? activeExtensions.get(0).getExtendedDeadline()
+                : standardDeadline;
+        boolean canSubmit = now.isBefore(effectiveDeadline);
+        String extensionReason = extensionActive
+                ? activeExtensions.get(0).getReason()
+                : null;
+
         return new LectureRosterResponse(
                 lectureSession.getId(),
                 courseOfferingId,
@@ -123,7 +169,11 @@ public class TeacherAttendanceService {
                 lectureSession.getStartTime(),
                 lectureSession.getEndTime(),
                 lectureSession.getStatus(),
-                studentItems
+                studentItems,
+                extensionActive,
+                effectiveDeadline,
+                canSubmit,
+                extensionReason
         );
     }
 
@@ -249,7 +299,19 @@ public class TeacherAttendanceService {
                 lectureSession.getStartTime(),
                 zone
         );
-        boolean correctionWindowExpired = ZonedDateTime.now(zone).isAfter(lectureStart.plusDays(7));
+        Instant standardDeadline = lectureStart.plusDays(7).toInstant();
+        Instant now = Instant.now();
+
+        if (now.isAfter(standardDeadline)) {
+            List<AttendanceDeadlineExtension> activeExtensions = attendanceDeadlineExtensionRepository
+                    .findActiveExtensions(lectureSessionId, now);
+            boolean hasValidExtension = activeExtensions.stream()
+                    .anyMatch(ext -> ext.getExtendedDeadline().isAfter(now));
+
+            if (!hasValidExtension) {
+                throw new IllegalStateException("Attendance submission rejected: 7-day correction window has expired and no active administrative extension exists.");
+            }
+        }
 
         int presentCount = 0;
         int absentCount = 0;
@@ -270,10 +332,6 @@ public class TeacherAttendanceService {
                     .findByLectureSessionIdAndStudentProfileId(lectureSessionId, studentProfileId);
 
             if (existingOpt.isPresent()) {
-                if (correctionWindowExpired) {
-                    throw new IllegalStateException("Attendance correction rejected: 7-day correction window has expired.");
-                }
-
                 AttendanceRecord existing = existingOpt.get();
                 if (!existing.getStatus().equalsIgnoreCase(item.getStatus())) {
                     AttendanceAuditLog auditLog = new AttendanceAuditLog();
@@ -319,6 +377,17 @@ public class TeacherAttendanceService {
             }
             lectureSessionRepository.save(lectureSession);
         }
+
+        // Publish real-time attendance update event to Spring event bus
+        // (Handled by @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT))
+        AttendanceUpdatedEvent event = new AttendanceUpdatedEvent(
+                courseOfferingId,
+                lectureSession.getId(),
+                lectureSession.getSessionDate(),
+                Instant.now(),
+                "ATTENDANCE_RECORDED"
+        );
+        eventPublisher.publishEvent(event);
 
         return new AttendanceRecordResponse(
                 lectureSession.getId(),

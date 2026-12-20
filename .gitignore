@@ -1,22 +1,102 @@
 # Environment & Local Secrets
 .env
 .env.*
+!.env.example
 *.local
 application-local.yml
 application-local.properties
+application-prod.yml
+application-prod.properties
+application-secret.*
 
-# OS & Editor
-.DS_Store
-Thumbs.db
+# Keystores, Certificates & Private Signing Files
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.pem
+*.key
+*.crt
+*.cer
+*.der
+key.properties
+**/android/key.properties
+*.mobileprovision
 
-# Local logs
+# Local Deployment Credentials & Cloud Configs
+google-services.json
+GoogleService-Info.plist
+firebase-adminsdk*.json
+service-account*.json
+.render/
+supabase/.temp/
+supabase/.branches/
+/backend/scripts/resolve-env.ps1
+
+# Backend Storage & Uploaded User Documents
+/backend/storage/
+/storage/
+/uploads/
+
+# Backups & Database Dumps
+/backups/
+/frontend/repair-backups/
+*.dump
+*.bak
+*.backup
+*.sql.gz
+
+# Scratch, Temporary & Log Files
+/scratch/
+/tmp/
+*.tmp
+*.temp
+*.swp
+*.swo
+*~
 *.log
 *-run-log.txt
 
-# Local repair backups
-/frontend/repair-backups/
-/backups/
-*.dump
+# Java / Maven Build Artifacts
+/backend/target/
+*.class
+*.jar
+!**/wrapper/*.jar
+*.war
+*.ear
+hs_err_pid*
+replay_pid*
 
-# Local scripts
-/backend/scripts/resolve-env.ps1
+# Flutter / Dart Build, Cache & Generated Files
+/frontend/build/
+/frontend/.dart_tool/
+/frontend/.flutter-plugins
+/frontend/.flutter-plugins-dependencies
+/frontend/.packages
+/frontend/pubspec_overrides.yaml
+/frontend/coverage/
+/frontend/.widget_preview/
+*.dill
+*.symbols
+app.*.map.json
+*.apk
+*.aab
+*.ipa
+
+# OS, Editor & Local IDE Settings
+.DS_Store
+Thumbs.db
+Desktop.ini
+.idea/
+.vscode/
+*.iml
+*.iws
+*.ipr
+.classpath
+.project
+.settings/
+local.properties
+**/android/local.properties
+**/android/.gradle/
+**/android/.kotlin/
+**/android/.cxx/

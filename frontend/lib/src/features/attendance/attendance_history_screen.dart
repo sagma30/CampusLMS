@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:frontend/src/core/network/api_exceptions.dart';
+import 'package:frontend/src/core/network/websocket_service.dart';
 import 'package:frontend/src/core/theme/app_colors.dart';
 import 'package:frontend/src/core/theme/app_typography.dart';
 import 'package:frontend/src/features/attendance/models/attendance_models.dart';
@@ -16,12 +18,14 @@ class AttendanceHistoryScreen extends StatefulWidget {
   final SubjectAttendance subject;
   final String studentId;
   final AttendanceRepository repository;
+  final WebSocketService? webSocketService;
 
   const AttendanceHistoryScreen({
     super.key,
     required this.subject,
     this.studentId = 'student-saniya',
     this.repository = const MockAttendanceRepository(),
+    this.webSocketService,
   });
 
   @override
@@ -34,22 +38,36 @@ class _AttendanceHistoryScreenState extends State<AttendanceHistoryScreen> {
   Object? _initialError;
   String? _initialErrorMessage;
   String? _refreshErrorMessage;
-  List<LectureSessionRecord> _sampleRecords = const [];
+  List<LectureSessionRecord> _sessionRecords = const [];
   AttendanceFilter _selectedFilter = AttendanceFilter.all;
+  StreamSubscription? _wsSubscription;
 
   @override
   void initState() {
     super.initState();
     // Initialize immediately with the subject's local records if available, then fetch from repository
     if (widget.subject.recentSessionRecords.isNotEmpty) {
-      _sampleRecords = widget.subject.recentSessionRecords;
+      _sessionRecords = widget.subject.recentSessionRecords;
       _isLoading = false;
     }
     _loadHistory();
+
+    _wsSubscription = widget.webSocketService?.onAttendanceUpdated.listen((event) {
+      final targetId = int.tryParse(widget.subject.courseOfferingId.replaceAll(RegExp(r'[^0-9]'), ''));
+      if (targetId != null && targetId == event.courseOfferingId) {
+        _loadHistory(isRefresh: true);
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _wsSubscription?.cancel();
+    super.dispose();
   }
 
   Future<void> _loadHistory({bool isRefresh = false}) async {
-    if (!isRefresh && _sampleRecords.isEmpty) {
+    if (!isRefresh && _sessionRecords.isEmpty) {
       setState(() {
         _isLoading = true;
         _initialError = null;
@@ -67,7 +85,7 @@ class _AttendanceHistoryScreenState extends State<AttendanceHistoryScreen> {
       if (mounted) {
         setState(() {
           _isLoading = false;
-          _sampleRecords = records;
+          _sessionRecords = records;
           _initialError = null;
           _initialErrorMessage = null;
           _refreshErrorMessage = null;
@@ -82,7 +100,7 @@ class _AttendanceHistoryScreenState extends State<AttendanceHistoryScreen> {
             .replaceFirst('ApiException: ', '');
         setState(() {
           _isLoading = false;
-          if (_sampleRecords.isEmpty) {
+          if (_sessionRecords.isEmpty) {
             _initialError = e;
             _initialErrorMessage = clean;
           } else {
@@ -96,11 +114,11 @@ class _AttendanceHistoryScreenState extends State<AttendanceHistoryScreen> {
 
   List<LectureSessionRecord> get _filteredRecords {
     return switch (_selectedFilter) {
-      AttendanceFilter.all => _sampleRecords,
+      AttendanceFilter.all => _sessionRecords,
       AttendanceFilter.present =>
-        _sampleRecords.where((r) => r.isPresent).toList(),
+        _sessionRecords.where((r) => r.isPresent).toList(),
       AttendanceFilter.absent =>
-        _sampleRecords.where((r) => r.isAbsent).toList(),
+        _sessionRecords.where((r) => r.isAbsent).toList(),
     };
   }
 
@@ -178,7 +196,7 @@ class _AttendanceHistoryScreenState extends State<AttendanceHistoryScreen> {
 
   Widget _buildBody() {
     // 1. Initial Loading State
-    if (_isLoading && _sampleRecords.isEmpty) {
+    if (_isLoading && _sessionRecords.isEmpty) {
       return const Center(
         key: Key('attendance_history_loading'),
         child: CircularProgressIndicator(
@@ -188,14 +206,23 @@ class _AttendanceHistoryScreenState extends State<AttendanceHistoryScreen> {
     }
 
     // 2. Initial Error State
-    if (_initialErrorMessage != null && _sampleRecords.isEmpty) {
+    if (_initialErrorMessage != null && _sessionRecords.isEmpty) {
       return _buildInitialErrorView();
     }
 
     final filtered = _filteredRecords;
-    final totalSamples = _sampleRecords.length;
-    final presentSamples = _sampleRecords.where((r) => r.isPresent).length;
-    final absentSamples = _sampleRecords.where((r) => r.isAbsent).length;
+    final totalSessions = _sessionRecords.length;
+    final presentSessions = _sessionRecords.where((r) => r.isPresent).length;
+    final absentSessions = _sessionRecords.where((r) => r.isAbsent).length;
+
+    // Group filtered records dynamically by Month & Year in descending chronological order
+    final Map<DateTime, List<LectureSessionRecord>> groupedByMonth = {};
+    for (final session in filtered) {
+      final monthKey = DateTime(session.sessionDate.year, session.sessionDate.month);
+      groupedByMonth.putIfAbsent(monthKey, () => []).add(session);
+    }
+    final sortedMonthKeys = groupedByMonth.keys.toList()
+      ..sort((a, b) => b.compareTo(a));
 
     return RefreshIndicator(
       color: AppColors.brandRedDark,
@@ -221,33 +248,40 @@ class _AttendanceHistoryScreenState extends State<AttendanceHistoryScreen> {
           _buildCourseSummaryCard(),
           const SizedBox(height: 16),
 
-          // D. Filter Chips Row (counts based on actual displayed sample records)
+          // D. Filter Chips Row (counts based on actual displayed session records)
           _buildFilterChipsRow(
-            totalCount: totalSamples,
-            presentCount: presentSamples,
-            absentCount: absentSamples,
+            totalCount: totalSessions,
+            presentCount: presentSessions,
+            absentCount: absentSessions,
           ),
           const SizedBox(height: 16),
 
-          // E. Month Section Header & Sample Context Helper
-          _buildMonthHeader(),
-          const SizedBox(height: 10),
-
-          // F. Lecture Session Records or Empty Filter State
+          // E. Month Sections with Session Records or Empty Filter State
           if (filtered.isEmpty)
             _buildEmptyFilterState()
           else
-            ...filtered.map(
-              (session) => LectureSessionHistoryTile(
-                session: session,
+            for (final monthKey in sortedMonthKeys) ...[
+              _buildMonthHeader(
+                monthYear: _formatMonthYear(monthKey),
+                recordCount: groupedByMonth[monthKey]!.length,
               ),
-            ),
+              const SizedBox(height: 10),
+              ...groupedByMonth[monthKey]!.map(
+                (session) => LectureSessionHistoryTile(
+                  session: session,
+                ),
+              ),
+              const SizedBox(height: 8),
+            ],
 
+          const SizedBox(height: 8),
+
+          // F. Footer Notice (only displayed for demonstration data)
+          if (widget.subject.isDemonstrationData) ...[
+            _buildFooterDisclaimer(),
+            const SizedBox(height: 16),
+          ],
           const SizedBox(height: 16),
-
-          // G. Footer Notice
-          _buildFooterDisclaimer(),
-          const SizedBox(height: 24),
         ],
       ),
     );
@@ -434,8 +468,36 @@ class _AttendanceHistoryScreenState extends State<AttendanceHistoryScreen> {
     );
   }
 
-  Widget _buildMonthHeader() {
+  static const List<String> _monthNames = [
+    'JANUARY',
+    'FEBRUARY',
+    'MARCH',
+    'APRIL',
+    'MAY',
+    'JUNE',
+    'JULY',
+    'AUGUST',
+    'SEPTEMBER',
+    'OCTOBER',
+    'NOVEMBER',
+    'DECEMBER',
+  ];
+
+  static String _formatMonthYear(DateTime date) {
+    final monthName = (date.month >= 1 && date.month <= 12)
+        ? _monthNames[date.month - 1]
+        : '';
+    return '$monthName ${date.year}';
+  }
+
+  Widget _buildMonthHeader({
+    required String monthYear,
+    required int recordCount,
+  }) {
+    final countLabel =
+        '$recordCount ${recordCount == 1 ? 'lecture' : 'lectures'}';
     return Row(
+      key: Key('month_header_$monthYear'),
       children: [
         const Icon(
           Icons.calendar_today_outlined,
@@ -444,7 +506,7 @@ class _AttendanceHistoryScreenState extends State<AttendanceHistoryScreen> {
         ),
         const SizedBox(width: 6),
         Text(
-          'SEPTEMBER 2026',
+          monthYear,
           style: AppTypography.caption.copyWith(
             fontSize: 12,
             fontWeight: FontWeight.w800,
@@ -454,7 +516,7 @@ class _AttendanceHistoryScreenState extends State<AttendanceHistoryScreen> {
         ),
         const Spacer(),
         Text(
-          'Sample records',
+          countLabel,
           style: AppTypography.caption.copyWith(
             fontSize: 11,
             color: AppColors.textMuted,
@@ -487,7 +549,7 @@ class _AttendanceHistoryScreenState extends State<AttendanceHistoryScreen> {
           ),
           const SizedBox(height: 4),
           Text(
-            'No records match the selected filter in the recent sample history.',
+            'No records match the selected filter in the recent attendance history.',
             textAlign: TextAlign.center,
             style: AppTypography.caption.copyWith(
               fontSize: 12,
@@ -650,6 +712,7 @@ class _AttendanceHistoryScreenState extends State<AttendanceHistoryScreen> {
 
   Widget _buildFooterDisclaimer() {
     return Center(
+      key: const Key('attendance_history_footer_disclaimer'),
       child: Text(
         'Fictional academic demonstration records only. Does not represent official college records or enforce examination eligibility.',
         textAlign: TextAlign.center,

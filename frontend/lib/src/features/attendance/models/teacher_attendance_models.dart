@@ -12,6 +12,10 @@ class TeacherLectureSession {
   final String? room;
   final int enrolledCount;
   final int markedCount;
+  final bool extensionActive;
+  final DateTime? effectiveDeadline;
+  final bool canSubmit;
+  final String? extensionReason;
 
   const TeacherLectureSession({
     required this.lectureSessionId,
@@ -25,11 +29,16 @@ class TeacherLectureSession {
     this.room,
     required this.enrolledCount,
     required this.markedCount,
+    this.extensionActive = false,
+    this.effectiveDeadline,
+    this.canSubmit = true,
+    this.extensionReason,
   });
 
   bool get isAttendanceRecorded => markedCount > 0;
 
   bool get isCorrectionWindowExpired {
+    if (canSubmit) return false;
     final now = DateTime.now();
     return now.difference(sessionDate).inDays > 7;
   }
@@ -44,6 +53,11 @@ class TeacherLectureSession {
     final String dateStr = json['sessionDate'] as String? ?? '';
     final DateTime sessionDate = DateTime.tryParse(dateStr) ?? DateTime.now();
 
+    final bool extActive = json['extensionActive'] as bool? ?? false;
+    final String? deadlineStr = json['effectiveDeadline'] as String?;
+    final DateTime? effectiveDeadline = deadlineStr != null ? DateTime.tryParse(deadlineStr) : null;
+    final bool rawCanSubmit = json['canSubmit'] as bool? ?? true;
+
     return TeacherLectureSession(
       lectureSessionId: lectureSessionId,
       courseOfferingId: courseOfferingId,
@@ -56,6 +70,10 @@ class TeacherLectureSession {
       room: json['room'] as String?,
       enrolledCount: (json['enrolledCount'] as num?)?.toInt() ?? 0,
       markedCount: (json['markedCount'] as num?)?.toInt() ?? 0,
+      extensionActive: extActive,
+      effectiveDeadline: effectiveDeadline,
+      canSubmit: rawCanSubmit,
+      extensionReason: json['extensionReason'] as String?,
     );
   }
 
@@ -119,6 +137,10 @@ class TeacherLectureRoster {
   final String endTime;
   final String sessionStatus;
   final List<TeacherRosterStudent> students;
+  final bool extensionActive;
+  final DateTime? effectiveDeadline;
+  final bool canSubmit;
+  final String? extensionReason;
 
   const TeacherLectureRoster({
     required this.lectureSessionId,
@@ -130,9 +152,14 @@ class TeacherLectureRoster {
     required this.endTime,
     required this.sessionStatus,
     required this.students,
+    this.extensionActive = false,
+    this.effectiveDeadline,
+    this.canSubmit = true,
+    this.extensionReason,
   });
 
   bool get isCorrectionWindowExpired {
+    if (canSubmit) return false;
     final now = DateTime.now();
     return now.difference(sessionDate).inDays > 7;
   }
@@ -157,6 +184,11 @@ class TeacherLectureRoster {
       }
     }
 
+    final bool extActive = json['extensionActive'] as bool? ?? false;
+    final String? deadlineStr = json['effectiveDeadline'] as String?;
+    final DateTime? effectiveDeadline = deadlineStr != null ? DateTime.tryParse(deadlineStr) : null;
+    final bool rawCanSubmit = json['canSubmit'] as bool? ?? true;
+
     return TeacherLectureRoster(
       lectureSessionId: lectureSessionId,
       courseOfferingId: courseOfferingId,
@@ -167,6 +199,10 @@ class TeacherLectureRoster {
       endTime: TeacherLectureSession._formatTimeString(json['endTime'] as String? ?? ''),
       sessionStatus: json['sessionStatus'] as String? ?? 'CONDUCTED',
       students: studentList,
+      extensionActive: extActive,
+      effectiveDeadline: effectiveDeadline,
+      canSubmit: rawCanSubmit,
+      extensionReason: json['extensionReason'] as String?,
     );
   }
 }

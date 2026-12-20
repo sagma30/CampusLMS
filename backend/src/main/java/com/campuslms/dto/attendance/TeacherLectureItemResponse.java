@@ -16,6 +16,9 @@ public class TeacherLectureItemResponse {
     private String room;
     private int enrolledCount;
     private int markedCount;
+    private boolean extensionActive;
+    private java.time.Instant effectiveDeadline;
+    private boolean canSubmit = true;
 
     public TeacherLectureItemResponse() {}
 
@@ -33,6 +36,16 @@ public class TeacherLectureItemResponse {
         this.room = room;
         this.enrolledCount = enrolledCount;
         this.markedCount = markedCount;
+    }
+
+    public TeacherLectureItemResponse(Long lectureSessionId, Long courseOfferingId, String courseCode, String courseTitle,
+                                      LocalDate sessionDate, LocalTime startTime, LocalTime endTime, String status,
+                                      String room, int enrolledCount, int markedCount,
+                                      boolean extensionActive, java.time.Instant effectiveDeadline, boolean canSubmit) {
+        this(lectureSessionId, courseOfferingId, courseCode, courseTitle, sessionDate, startTime, endTime, status, room, enrolledCount, markedCount);
+        this.extensionActive = extensionActive;
+        this.effectiveDeadline = effectiveDeadline;
+        this.canSubmit = canSubmit;
     }
 
     public Long getLectureSessionId() {
@@ -121,5 +134,29 @@ public class TeacherLectureItemResponse {
 
     public void setMarkedCount(int markedCount) {
         this.markedCount = markedCount;
+    }
+
+    public boolean isExtensionActive() {
+        return extensionActive;
+    }
+
+    public void setExtensionActive(boolean extensionActive) {
+        this.extensionActive = extensionActive;
+    }
+
+    public java.time.Instant getEffectiveDeadline() {
+        return effectiveDeadline;
+    }
+
+    public void setEffectiveDeadline(java.time.Instant effectiveDeadline) {
+        this.effectiveDeadline = effectiveDeadline;
+    }
+
+    public boolean isCanSubmit() {
+        return canSubmit;
+    }
+
+    public void setCanSubmit(boolean canSubmit) {
+        this.canSubmit = canSubmit;
     }
 }

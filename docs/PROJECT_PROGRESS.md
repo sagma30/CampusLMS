@@ -55,7 +55,7 @@ This document is the authoritative record of completed development steps, verifi
      - Result: `√ Built build\app\outputs\flutter-apk\app-debug.apk` (Exit code: 0).
      - Generated Artifact: `frontend/build/app/outputs/flutter-apk/app-debug.apk` (150,488,292 bytes).
 - **Diagnostics & Resolved Issues during Step 1.2**:
-  - During initial Android build, Android Gradle Plugin required NDK 28.2.13676358 and Android Platform 36. The Android SDK package installer resolved and installed both components into `C:\Users\sabih\AppData\Local\Android\Sdk\ndk\28.2.13676358` and `platforms\android-36`.
+  - During initial Android build, Android Gradle Plugin required NDK 28.2.13676358 and Android Platform 36. The Android SDK package installer resolved and installed both components into `<ANDROID_SDK_ROOT>\ndk\28.2.13676358` and `platforms\android-36`.
   - An intermediate file-lock issue on `frontend/build` (caused by external Windows process scanning) was resolved by cleaning the build directory. Subsequent debug APK build completed with exit code 0.
 - **Git Status Summary**:
   ```text
@@ -126,7 +126,7 @@ This document is the authoritative record of completed development steps, verifi
 ### UI Phase 1, Step 1.1: Login Screen Visual Refinement
 - **Status**: Completed & Verified (Awaiting Human Review)
 - **Summary**:
-  - Refined `LoginScreen` ([login_screen.dart](file:///C:/Users/sabih/Desktop/CampusLMS/frontend/lib/src/features/auth/login_screen.dart)) against authoritative visual reference `docs/ui-references/login-screen.png`.
+  - Refined `LoginScreen` ([login_screen.dart](../frontend/lib/src/features/auth/login_screen.dart)) against authoritative visual reference `docs/ui-references/login-screen.png`.
   - Set top app bar header background to solid white (`#FFFFFF`) with existing subtle bottom divider line.
   - Increased main form card border radius from 20 px to 24 px.
   - Increased input-field and invalid-credentials-banner border radii from 10 px to 12 px.
@@ -148,7 +148,7 @@ This document is the authoritative record of completed development steps, verifi
 ### UI Phase 1, Step 1.2A: Forgot Password Screen Implementation
 - **Status**: Completed & Verified (Awaiting Human Review)
 - **Summary**:
-  - Implemented standalone `ForgotPasswordScreen` ([forgot_password_screen.dart](file:///C:/Users/sabih/Desktop/CampusLMS/frontend/lib/src/features/auth/forgot_password_screen.dart)) matching the approved reference (`docs/ui-references/forgot-password.png`).
+  - Implemented standalone `ForgotPasswordScreen` ([forgot_password_screen.dart](../frontend/lib/src/features/auth/forgot_password_screen.dart)) matching the approved reference (`docs/ui-references/forgot-password.png`).
   - Preserved approved `LoginScreen` and its 5 existing widget tests intact.
   - Implemented solid white top app bar header (`#FFFFFF`) with "Back to sign in" navigation action and red square MET emblem (`assets/images/met_logo.png`).
   - Implemented main form card container (white background, 24px border radius, 1px `#E2E8F0` border, soft elevation shadow).
@@ -176,7 +176,7 @@ This document is the authoritative record of completed development steps, verifi
 ### UI Phase 1, Step 1.2B: OTP Verification Screen Implementation
 - **Status**: Completed & Verified (Awaiting Human Review)
 - **Summary**:
-  - Implemented standalone `OtpVerificationScreen` ([otp_verification_screen.dart](file:///C:/Users/sabih/Desktop/CampusLMS/frontend/lib/src/features/auth/otp_verification_screen.dart)) matching the approved reference (`docs/ui-references/otp-verification.png`).
+  - Implemented standalone `OtpVerificationScreen` ([otp_verification_screen.dart](../frontend/lib/src/features/auth/otp_verification_screen.dart)) matching the approved reference (`docs/ui-references/otp-verification.png`).
   - Preserved approved `LoginScreen`, `ForgotPasswordScreen`, and all 8 prior widget tests intact.
   - Implemented solid white top app bar header (`#FFFFFF`) with back arrow, red square MET emblem (`assets/images/met_logo.png`), "OTP Verification" title, and user profile avatar icon badge (`#EDF2F7`).
   - Implemented `< STEP 2 OF 4` progress action row navigating back.
@@ -205,7 +205,7 @@ This document is the authoritative record of completed development steps, verifi
 ### UI Phase 1, Step 1.2C: Reset Password Screen Implementation
 - **Status**: Completed & Verified (Awaiting Human Review)
 - **Summary**:
-  - Implemented standalone `ResetPasswordScreen` ([reset_password_screen.dart](file:///C:/Users/sabih/Desktop/CampusLMS/frontend/lib/src/features/auth/reset_password_screen.dart)) matching the approved reference (`docs/ui-references/reset-password.png`).
+  - Implemented standalone `ResetPasswordScreen` ([reset_password_screen.dart](../frontend/lib/src/features/auth/reset_password_screen.dart)) matching the approved reference (`docs/ui-references/reset-password.png`).
   - Preserved approved `LoginScreen`, `ForgotPasswordScreen`, `OtpVerificationScreen`, and all 14 prior widget tests intact.
   - Implemented solid white top app bar header (`#FFFFFF`) with back arrow, red square MET emblem (`assets/images/met_logo.png`), "Reset Password" title, and user profile avatar icon badge (`#EDF2F7`).
   - Implemented canvas-level circular lock reset icon badge (`#EBF0F7`, 56×56 px, `Icons.lock_reset` in dark slate navy `#1E293B`).
@@ -260,7 +260,7 @@ This document is the authoritative record of completed development steps, verifi
 ### UI Phase 1, Step 1.2D: Password Reset Success Screen Implementation
 - **Status**: Completed & Verified (Awaiting Human Review)
 - **Summary**:
-  - Implemented standalone `PasswordResetSuccessScreen` ([password_reset_success_screen.dart](file:///C:/Users/sabih/Desktop/CampusLMS/frontend/lib/src/features/auth/password_reset_success_screen.dart)) matching the approved reference (`docs/ui-references/password-reset-success.png`).
+  - Implemented standalone `PasswordResetSuccessScreen` ([password_reset_success_screen.dart](../frontend/lib/src/features/auth/password_reset_success_screen.dart)) matching the approved reference (`docs/ui-references/password-reset-success.png`).
   - Preserved approved `LoginScreen`, `ForgotPasswordScreen`, `OtpVerificationScreen`, `ResetPasswordScreen`, and all 21 prior widget tests intact.
   - Implemented solid white top app bar header (`#FFFFFF`) with back arrow, red square MET emblem (`assets/images/met_logo.png`), "Password Reset Success" title, and user profile avatar icon badge (`#EDF2F7`).
   - Implemented clean, direct canvas layout (`#F4F6F8`) matching reference.

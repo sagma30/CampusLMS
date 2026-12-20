@@ -1,0 +1,363 @@
+@startuml CampusLMS_Class_Diagram_A_User_Academic
+!theme plain
+skinparam backgroundColor #F8FAFC
+skinparam handwritten false
+skinparam monochrome false
+skinparam shadowing false
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 12
+skinparam roundCorner 8
+skinparam dpi 300
+
+skinparam class {
+    BackgroundColor #EFF6FF
+    BorderColor #93C5FD
+    ArrowColor #475569
+    HeaderBackgroundColor #1E3A8A
+    FontColor #0F172A
+    FontSize 12
+}
+
+skinparam classHeader {
+    FontColor #FFFFFF
+    FontSize 13
+    FontStyle bold
+}
+
+title <size:18><b>CAMPUSLMS — USER AND ACADEMIC MANAGEMENT CLASS DIAGRAM</b></size>\n<size:12>MET Institute of Management — Department of Computer Applications (BCA)</size>
+
+package "User & Profile Management (Upper Section)" #F1F5F9 {
+
+    class Role <<entity>> #EFF6FF {
+        - id: Long [PK]
+        - code: String [UK]
+        - name: String
+        - description: String
+        - createdAt: Instant
+        --
+        + getId(): Long
+        + getCode(): String
+        + getName(): String
+    }
+
+    class User <<entity>> #EFF6FF {
+        - id: Long [PK]
+        - email: String [UK]
+        - passwordHash: String
+        - role: Role [FK]
+        - isActive: Boolean
+        - createdAt: Instant
+        - updatedAt: Instant
+        --
+        + getId(): Long
+        + getEmail(): String
+        + getRole(): Role
+        + getIsActive(): Boolean
+    }
+
+    class LoginIdentifier <<entity>> #EFF6FF {
+        - id: Long [PK]
+        - user: User [FK]
+        - identifierValue: String
+        - identifierType: String
+        - createdAt: Instant
+        - updatedAt: Instant
+        --
+        + getId(): Long
+        + getIdentifierValue(): String
+        + getIdentifierType(): String
+    }
+
+    class PasswordResetOtp <<entity>> #EFF6FF {
+        - id: Long [PK]
+        - user: User [FK]
+        - otpHash: String
+        - expiresAt: Instant
+        - isUsed: Boolean
+        - createdAt: Instant
+        --
+        + getId(): Long
+        + getExpiresAt(): Instant
+        + getIsUsed(): Boolean
+    }
+
+    class StudentProfile <<entity>> #EFF6FF {
+        - id: Long [PK]
+        - user: User [FK, UK]
+        - studentId: String [UK]
+        - firstName: String
+        - lastName: String
+        - program: Program [FK]
+        - currentTerm: AcademicTerm [FK]
+        - division: String
+        - createdAt: Instant
+        - updatedAt: Instant
+        --
+        + getId(): Long
+        + getStudentId(): String
+        + getFullName(): String
+        + getDivision(): String
+    }
+
+    class TeacherProfile <<entity>> #EFF6FF {
+        - id: Long [PK]
+        - user: User [FK, UK]
+        - employeeId: String [UK]
+        - firstName: String
+        - lastName: String
+        - department: Department [FK]
+        - qualification: String
+        - createdAt: Instant
+        - updatedAt: Instant
+        --
+        + getId(): Long
+        + getEmployeeId(): String
+        + getFullName(): String
+        + getDepartment(): Department
+    }
+}
+
+package "Academic Management (Lower Section)" #F0FDF4 {
+
+    class Department <<entity>> #F0FDF4 {
+        - id: Long [PK]
+        - code: String [UK]
+        - name: String
+        - headTeacher: TeacherProfile [FK]
+        - createdAt: Instant
+        - updatedAt: Instant
+        --
+        + getId(): Long
+        + getCode(): String
+        + getName(): String
+        + getHeadTeacher(): TeacherProfile
+    }
+
+    class Program <<entity>> #F0FDF4 {
+        - id: Long [PK]
+        - department: Department [FK]
+        - code: String [UK]
+        - name: String
+        - degreeType: String
+        - totalSemesters: Integer
+        - createdAt: Instant
+        - updatedAt: Instant
+        --
+        + getId(): Long
+        + getCode(): String
+        + getName(): String
+        + getTotalSemesters(): Integer
+    }
+
+    class AcademicYear <<entity>> #F0FDF4 {
+        - id: Long [PK]
+        - name: String [UK]
+        - startDate: LocalDate
+        - endDate: LocalDate
+        - isCurrent: Boolean
+        - createdAt: Instant
+        - updatedAt: Instant
+        --
+        + getId(): Long
+        + getName(): String
+        + getIsCurrent(): Boolean
+    }
+
+    class Semester <<entity>> #F0FDF4 {
+        - id: Long [PK]
+        - semesterNumber: Integer [UK]
+        - termType: String
+        - createdAt: Instant
+        --
+        + getId(): Long
+        + getSemesterNumber(): Integer
+        + getTermType(): String
+    }
+
+    class AcademicTerm <<entity>> #F0FDF4 {
+        - id: Long [PK]
+        - program: Program [FK]
+        - academicYear: AcademicYear [FK]
+        - semester: Semester [FK]
+        - startDate: LocalDate
+        - endDate: LocalDate
+        - isActive: Boolean
+        - createdAt: Instant
+        - updatedAt: Instant
+        --
+        + getId(): Long
+        + getProgram(): Program
+        + getAcademicYear(): AcademicYear
+        + getSemester(): Semester
+    }
+
+    class Course <<entity>> #F0FDF4 {
+        - id: Long [PK]
+        - code: String [UK]
+        - name: String
+        - department: Department [FK]
+        - program: Program [FK]
+        - courseType: String
+        - credits: Integer
+        - createdAt: Instant
+        - updatedAt: Instant
+        --
+        + getId(): Long
+        + getCode(): String
+        + getName(): String
+        + getCredits(): Integer
+    }
+
+    class CourseOffering <<entity>> #F0FDF4 {
+        - id: Long [PK]
+        - course: Course [FK]
+        - academicTerm: AcademicTerm [FK]
+        - curriculum: CourseCurriculum [FK]
+        - createdAt: Instant
+        --
+        + getId(): Long
+        + getCourse(): Course
+        + getAcademicTerm(): AcademicTerm
+        + getCurriculum(): CourseCurriculum
+    }
+
+    class CourseTeacher <<entity>> #F0FDF4 {
+        - id: Long [PK]
+        - courseOffering: CourseOffering [FK]
+        - teacherProfile: TeacherProfile [FK]
+        - isPrimary: Boolean
+        - assignedAt: Instant
+        --
+        + getId(): Long
+        + getCourseOffering(): CourseOffering
+        + getTeacherProfile(): TeacherProfile
+        + getIsPrimary(): Boolean
+    }
+
+    class Enrollment <<entity>> #F0FDF4 {
+        - id: Long [PK]
+        - studentProfile: StudentProfile [FK]
+        - courseOffering: CourseOffering [FK]
+        - status: String
+        - enrolledAt: Instant
+        --
+        + getId(): Long
+        + getStudentProfile(): StudentProfile
+        + getCourseOffering(): CourseOffering
+        + getStatus(): String
+    }
+
+    class TimetableEntry <<entity>> #F0FDF4 {
+        - id: Long [PK]
+        - courseOffering: CourseOffering [FK]
+        - teacherProfile: TeacherProfile [FK]
+        - dayOfWeek: String
+        - startTime: LocalTime
+        - endTime: LocalTime
+        - room: String
+        - startMinute: Integer
+        - endMinute: Integer
+        - createdAt: Instant
+        - updatedAt: Instant
+        --
+        + getId(): Long
+        + getCourseOffering(): CourseOffering
+        + getTeacherProfile(): TeacherProfile
+        + getDayOfWeek(): String
+    }
+
+    class CourseCurriculum <<entity>> #F0FDF4 {
+        - id: Long [PK]
+        - course: Course [FK]
+        - semester: Semester [FK]
+        - schemeVersion: String
+        - revisionNumber: Integer
+        - title: String
+        - syllabusOverview: String
+        - status: String
+        - publishedAt: Instant
+        - publishedBy: User [FK]
+        - createdAt: Instant
+        - updatedAt: Instant
+        --
+        + getId(): Long
+        + getSchemeVersion(): String
+        + getUnits(): List<CurriculumUnit>
+    }
+
+    class CurriculumUnit <<entity>> #F0FDF4 {
+        - id: Long [PK]
+        - curriculum: CourseCurriculum [FK]
+        - unitNumber: Integer
+        - title: String
+        - description: String
+        - plannedLectures: Integer
+        - sequenceOrder: Integer
+        - createdAt: Instant
+        - updatedAt: Instant
+        --
+        + getId(): Long
+        + getUnitNumber(): Integer
+        + getTopics(): List<CurriculumTopic>
+    }
+
+    class CurriculumTopic <<entity>> #F0FDF4 {
+        - id: Long [PK]
+        - unit: CurriculumUnit [FK]
+        - topicCode: String
+        - title: String
+        - subtopics: String
+        - sequenceOrder: Integer
+        - createdAt: Instant
+        - updatedAt: Instant
+        --
+        + getId(): Long
+        + getTitle(): String
+        + getSequenceOrder(): Integer
+    }
+}
+
+' User Management Associations
+User "0..*" --> "1" Role : role
+LoginIdentifier "0..*" --> "1" User : user
+PasswordResetOtp "0..*" --> "1" User : user
+StudentProfile "1" --> "1" User : user
+TeacherProfile "1" --> "1" User : user
+
+' Academic Structure Associations
+TeacherProfile "0..*" --> "1" Department : department
+Department "0..*" --> "0..1" TeacherProfile : headTeacher
+Program "0..*" --> "1" Department : department
+StudentProfile "0..*" --> "1" Program : program
+StudentProfile "0..*" --> "1" AcademicTerm : currentTerm
+
+AcademicTerm "0..*" --> "1" Program : program
+AcademicTerm "0..*" --> "1" AcademicYear : academicYear
+AcademicTerm "0..*" --> "1" Semester : semester
+
+Course "0..*" --> "1" Department : department
+Course "0..*" --> "1" Program : program
+
+CourseOffering "0..*" --> "1" Course : course
+CourseOffering "0..*" --> "1" AcademicTerm : academicTerm
+CourseOffering "0..*" --> "0..1" CourseCurriculum : curriculum
+
+CourseTeacher "0..*" --> "1" CourseOffering : courseOffering
+CourseTeacher "0..*" --> "1" TeacherProfile : teacherProfile
+
+Enrollment "0..*" --> "1" StudentProfile : studentProfile
+Enrollment "0..*" --> "1" CourseOffering : courseOffering
+
+TimetableEntry "0..*" --> "1" CourseOffering : courseOffering
+TimetableEntry "0..*" --> "1" TeacherProfile : teacherProfile
+
+CourseCurriculum "0..*" --> "1" Course : course
+CourseCurriculum "0..*" --> "1" Semester : semester
+CourseCurriculum "0..*" --> "0..1" User : publishedBy
+
+' Compositions
+CourseCurriculum "1" *-- "1..*" CurriculumUnit : units
+CurriculumUnit "1" *-- "0..*" CurriculumTopic : topics
+
+@enduml
+

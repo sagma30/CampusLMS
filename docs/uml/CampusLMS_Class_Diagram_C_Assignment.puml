@@ -1,0 +1,195 @@
+@startuml CampusLMS_Class_Diagram_C_Assignment
+!theme plain
+skinparam backgroundColor #F8FAFC
+skinparam handwritten false
+skinparam monochrome false
+skinparam shadowing false
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 12
+skinparam roundCorner 8
+skinparam dpi 300
+
+skinparam class {
+    BackgroundColor #F8FAFC
+    BorderColor #CBD5E1
+    ArrowColor #334155
+    HeaderBackgroundColor #334155
+    FontColor #0F172A
+    FontSize 12
+}
+
+skinparam classHeader {
+    FontColor #FFFFFF
+    FontSize 13
+    FontStyle bold
+}
+
+title <size:18><b>CAMPUSLMS — ASSIGNMENT AND SUBMISSION MANAGEMENT CLASS DIAGRAM</b></size>\n<size:12>MET Institute of Management — Department of Computer Applications (BCA)</size>
+
+package "Coursework & Evaluation Domain (Central Hub)" #F1F5F9 {
+
+    class Assignment <<entity>> #FFFFFF {
+        - id: Long [PK]
+        - courseOffering: CourseOffering [FK]
+        - createdByTeacher: TeacherProfile [FK]
+        - title: String
+        - description: String [TEXT]
+        - deadline: Instant
+        - maxScore: BigDecimal(5,2)
+        - curriculumUnit: CurriculumUnit [FK, nullable]
+        - referenceFilePath: String [Storage path]
+        - referenceFileName: String [Original name]
+        - referenceFileSizeBytes: Long [Max 20MB]
+        - referenceMimeType: String
+        - createdAt: Instant
+        - updatedAt: Instant
+        --
+        + getId(): Long
+        + getTitle(): String
+        + getDeadline(): Instant
+        + getMaxScore(): BigDecimal
+        + getReferenceFileName(): String
+        + isOverdue(Instant): boolean
+    }
+
+    class AssignmentSubmission <<entity>> #FFFFFF {
+        - id: Long [PK]
+        - assignment: Assignment [FK]
+        - studentProfile: StudentProfile [FK]
+        - filePath: String [Storage path]
+        - fileName: String [Original name]
+        - fileSizeBytes: Long [Max 20MB]
+        - mimeType: String
+        - submittedAt: Instant
+        - version: Long [@Version]
+        - studentNote: String [TEXT]
+        - reviewedAt: Instant
+        - reviewedByTeacher: TeacherProfile [FK, nullable]
+        - score: BigDecimal(5,2)
+        - feedback: String [TEXT]
+        --
+        + getId(): Long
+        + getFileName(): String
+        + getSubmittedAt(): Instant
+        + getScore(): BigDecimal
+        + getFeedback(): String
+        + getVersion(): Long
+    }
+
+    class AssignmentSubmissionHistory <<entity>> #FFFFFF {
+        - id: Long [PK]
+        - assignmentSubmission: AssignmentSubmission [FK]
+        - assignment: Assignment [FK]
+        - studentProfile: StudentProfile [FK]
+        - filePath: String [Archived storage path]
+        - fileName: String
+        - fileSizeBytes: Long
+        - mimeType: String
+        - submittedAt: Instant
+        - replacedAt: Instant
+        - studentNote: String [TEXT]
+        - reviewedAt: Instant
+        - reviewedByTeacher: TeacherProfile [FK, nullable]
+        - score: BigDecimal(5,2)
+        - feedback: String [TEXT]
+        --
+        + getId(): Long
+        + getReplacedAt(): Instant
+        + getSubmittedAt(): Instant
+        + getFileName(): String
+    }
+}
+
+package "Academic & User Context Entities" #EFF6FF {
+
+    class TeacherProfile <<entity>> #EFF6FF {
+        - id: Long [PK]
+        - employeeId: String [UK]
+        - firstName: String
+        - lastName: String
+        --
+        + getId(): Long
+        + getEmployeeId(): String
+        + getFullName(): String
+    }
+
+    class StudentProfile <<entity>> #EFF6FF {
+        - id: Long [PK]
+        - studentId: String [UK]
+        - firstName: String
+        - lastName: String
+        - division: String
+        --
+        + getId(): Long
+        + getStudentId(): String
+        + getFullName(): String
+    }
+
+    class CourseOffering <<entity>> #F0FDF4 {
+        - id: Long [PK]
+        - course: Course [FK]
+        - academicTerm: AcademicTerm [FK]
+        --
+        + getId(): Long
+        + getCourse(): Course
+    }
+
+    class Course <<entity>> #F0FDF4 {
+        - id: Long [PK]
+        - code: String [UK]
+        - name: String
+        - credits: Integer
+        --
+        + getId(): Long
+        + getCode(): String
+        + getName(): String
+    }
+
+    class CurriculumUnit <<entity>> #F0FDF4 {
+        - id: Long [PK]
+        - unitNumber: Integer
+        - title: String
+        - description: String
+        --
+        + getId(): Long
+        + getUnitNumber(): Integer
+        + getTitle(): String
+    }
+}
+
+' Relationships & Multiplicities
+CourseOffering "0..*" --> "1" Course : course
+
+Assignment "0..*" --> "1" CourseOffering : courseOffering
+Assignment "0..*" --> "1" TeacherProfile : createdByTeacher
+Assignment "0..*" --> "0..1" CurriculumUnit : curriculumUnit
+
+AssignmentSubmission "0..*" --> "1" Assignment : assignment
+AssignmentSubmission "0..*" --> "1" StudentProfile : studentProfile
+AssignmentSubmission "0..*" --> "0..1" TeacherProfile : reviewedByTeacher
+
+AssignmentSubmissionHistory "0..*" --> "1" AssignmentSubmission : assignmentSubmission
+AssignmentSubmissionHistory "0..*" --> "1" Assignment : assignment
+AssignmentSubmissionHistory "0..*" --> "1" StudentProfile : studentProfile
+AssignmentSubmissionHistory "0..*" --> "0..1" TeacherProfile : reviewedByTeacher
+
+' Domain Invariant Notes
+note top of Assignment
+  <b>Assignment Invariants:</b>
+  Only authorized teacher for the CourseOffering
+  can create assignments.
+  Reference material file size <= 20 MB.
+  Supported MIME: PDF, DOC, DOCX, PPT, PPTX.
+end note
+
+note bottom of AssignmentSubmission
+  <b>Student Submission Invariants:</b>
+  Unique: (assignment_id, student_profile_id)
+  Resubmissions prior to deadline archive current
+  record into AssignmentSubmissionHistory.
+  @Version prevents race conditions on submission.
+  Submissions locked after deadline.
+end note
+
+@enduml
+

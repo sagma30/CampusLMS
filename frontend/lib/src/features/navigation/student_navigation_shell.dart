@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:frontend/src/core/network/api_exceptions.dart';
+import 'package:frontend/src/core/network/websocket_service.dart';
 import 'package:frontend/src/core/theme/app_colors.dart';
 import 'package:frontend/src/features/assignments/assignment_detail_screen.dart';
 import 'package:frontend/src/features/assignments/course_assignments_list_screen.dart';
@@ -7,6 +9,7 @@ import 'package:frontend/src/features/assignments/models/assignment_models.dart'
 import 'package:frontend/src/features/assignments/repositories/assignments_repository.dart';
 import 'package:frontend/src/features/attendance/attendance_overview_screen.dart';
 import 'package:frontend/src/features/attendance/models/attendance_models.dart';
+import 'package:frontend/src/features/attendance/models/attendance_updated_event.dart';
 import 'package:frontend/src/features/attendance/repositories/attendance_repository.dart';
 import 'package:frontend/src/features/courses/models/course_models.dart';
 import 'package:frontend/src/features/courses/my_courses_screen.dart';
@@ -32,6 +35,7 @@ class StudentNavigationShell extends StatefulWidget {
   final AssignmentsRepository assignmentsRepository;
   final AttendanceRepository attendanceRepository;
   final TimetableRepository timetableRepository;
+  final WebSocketService? webSocketService;
   final VoidCallback? onSignOut;
 
   const StudentNavigationShell({
@@ -43,6 +47,7 @@ class StudentNavigationShell extends StatefulWidget {
     this.assignmentsRepository = const MockAssignmentsRepository(),
     this.attendanceRepository = const MockAttendanceRepository(),
     this.timetableRepository = const MockTimetableRepository(),
+    this.webSocketService,
     this.onSignOut,
   });
 
@@ -50,7 +55,8 @@ class StudentNavigationShell extends StatefulWidget {
   State<StudentNavigationShell> createState() => _StudentNavigationShellState();
 }
 
-class _StudentNavigationShellState extends State<StudentNavigationShell> {
+class _StudentNavigationShellState extends State<StudentNavigationShell>
+    with WidgetsBindingObserver {
   int _currentIndex = 0;
   bool _isProfileLoading = false;
   String? _profileErrorMessage;
@@ -64,9 +70,36 @@ class _StudentNavigationShellState extends State<StudentNavigationShell> {
   AssignmentSummaryData? _dashboardAssignment;
   int _pendingAssignmentsCount = 0;
 
+  late final WebSocketService _webSocketService;
+  StreamSubscription<AttendanceUpdatedEvent>? _attendanceEventSub;
+  StreamSubscription<void>? _wsReconnectSub;
+
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _webSocketService = widget.webSocketService ??
+        (widget.attendanceRepository is HttpAttendanceRepository
+            ? WebSocketService(
+                tokenStorage:
+                    (widget.attendanceRepository as HttpAttendanceRepository).tokenStorage,
+              )
+            : WebSocketService());
+
+    _attendanceEventSub = _webSocketService.onAttendanceUpdated.listen((_) {
+      if (mounted) {
+        _loadDashboardAttendance();
+      }
+    });
+
+    _wsReconnectSub = _webSocketService.onReconnected.listen((_) {
+      if (mounted) {
+        _loadDashboardAttendance();
+      }
+    });
+
+    _webSocketService.connect();
+
     if (widget.profileRepository is MockStudentProfileRepository) {
       final mock = widget.profileRepository as MockStudentProfileRepository;
       if (!mock.shouldSimulateError && mock.simulatedDelay == Duration.zero) {
@@ -109,6 +142,25 @@ class _StudentNavigationShellState extends State<StudentNavigationShell> {
         oldWidget.assignmentsRepository != widget.assignmentsRepository) {
       _loadDashboardAssignments();
     }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _webSocketService.handleAppLifecycleState(state);
+    if (state == AppLifecycleState.resumed && mounted) {
+      _loadDashboardAttendance();
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _attendanceEventSub?.cancel();
+    _wsReconnectSub?.cancel();
+    if (widget.webSocketService == null) {
+      _webSocketService.dispose();
+    }
+    super.dispose();
   }
 
   Future<void> _loadDashboardProfile() async {
@@ -162,6 +214,15 @@ class _StudentNavigationShellState extends State<StudentNavigationShell> {
         _isAttendanceLoading = false;
         _attendanceErrorMessage = null;
       });
+
+      // Register STOMP course attendance subscriptions for all enrolled subjects
+      for (final subject in overview.subjects) {
+        final numericId =
+            int.tryParse(subject.courseOfferingId.replaceAll(RegExp(r'[^0-9]'), ''));
+        if (numericId != null) {
+          _webSocketService.subscribeToCourseAttendance(numericId);
+        }
+      }
     } catch (e) {
       if (!mounted) return;
       final String cleanMessage;
@@ -644,6 +705,7 @@ class _StudentNavigationShellState extends State<StudentNavigationShell> {
         builder: (_) => AttendanceOverviewScreen(
           studentId: widget.currentStudentId,
           repository: widget.attendanceRepository,
+          webSocketService: _webSocketService,
         ),
       ),
     );

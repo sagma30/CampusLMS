@@ -274,9 +274,12 @@ class _TeacherRosterAttendanceScreenState extends State<TeacherRosterAttendanceS
     );
   }
 
+  String _formatDateTime(DateTime dt) {
+    return '${dt.year}-${dt.month.toString().padLeft(2, '0')}-${dt.day.toString().padLeft(2, '0')} ${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}';
+  }
+
   Widget _buildLectureHeaderCard() {
     final roster = _roster!;
-    final bool isExpired = roster.isCorrectionWindowExpired;
 
     return AppCard(
       child: Column(
@@ -332,13 +335,58 @@ class _TeacherRosterAttendanceScreenState extends State<TeacherRosterAttendanceS
               ),
             ],
           ),
-          if (isExpired) ...[
+          if (roster.extensionActive) ...[
             const SizedBox(height: 12),
             Container(
-              padding: const EdgeInsets.all(10),
+              key: const Key('attendance_extension_active_banner'),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: const Color(0xFFEFF6FF),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: const Color(0xFFBFDBFE)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(Icons.verified_outlined, size: 18, color: Color(0xFF1D4ED8)),
+                      const SizedBox(width: 8),
+                      Text(
+                        'Administrative Extension Active',
+                        style: AppTypography.cardTitle.copyWith(
+                          fontSize: 13,
+                          color: const Color(0xFF1D4ED8),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Deadline extended until ${roster.effectiveDeadline != null ? _formatDateTime(roster.effectiveDeadline!) : 'Authorized Extension'}.',
+                    style: AppTypography.caption.copyWith(color: const Color(0xFF1E40AF)),
+                  ),
+                  if (roster.extensionReason != null && roster.extensionReason!.isNotEmpty) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      'Reason: ${roster.extensionReason}',
+                      style: AppTypography.caption.copyWith(
+                        color: const Color(0xFF374151),
+                        fontStyle: FontStyle.italic,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ] else if (!roster.canSubmit) ...[
+            const SizedBox(height: 12),
+            Container(
+              key: const Key('attendance_window_expired_banner'),
+              padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
                 color: AppColors.amberBg,
-                borderRadius: BorderRadius.circular(6),
+                borderRadius: BorderRadius.circular(8),
                 border: Border.all(color: AppColors.amberBorder),
               ),
               child: Row(
@@ -347,7 +395,7 @@ class _TeacherRosterAttendanceScreenState extends State<TeacherRosterAttendanceS
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      '7-day attendance correction window has expired. Changes may be restricted.',
+                      'Correction Window Expired — Standard 7-day submission window has closed. Contact an administrator for an exceptional extension.',
                       style: AppTypography.caption.copyWith(color: AppColors.amber),
                     ),
                   ),
@@ -361,6 +409,7 @@ class _TeacherRosterAttendanceScreenState extends State<TeacherRosterAttendanceS
   }
 
   Widget _buildQuickActionButtons() {
+    final bool canSubmit = _roster?.canSubmit ?? true;
     return Row(
       children: [
         Expanded(
@@ -373,7 +422,7 @@ class _TeacherRosterAttendanceScreenState extends State<TeacherRosterAttendanceS
               backgroundColor: AppColors.greenLight,
               padding: const EdgeInsets.symmetric(vertical: 10),
             ),
-            onPressed: () => _markAll('PRESENT'),
+            onPressed: canSubmit ? () => _markAll('PRESENT') : null,
           ),
         ),
         const SizedBox(width: 12),
@@ -387,7 +436,7 @@ class _TeacherRosterAttendanceScreenState extends State<TeacherRosterAttendanceS
               backgroundColor: AppColors.redLight,
               padding: const EdgeInsets.symmetric(vertical: 10),
             ),
-            onPressed: () => _markAll('ABSENT'),
+            onPressed: canSubmit ? () => _markAll('ABSENT') : null,
           ),
         ),
       ],
@@ -416,6 +465,7 @@ class _TeacherRosterAttendanceScreenState extends State<TeacherRosterAttendanceS
 
   Widget _buildStudentRow(TeacherRosterStudent student) {
     final String? currentSelection = _attendanceSelections[student.studentProfileId];
+    final bool canSubmit = _roster?.canSubmit ?? true;
 
     return Container(
       key: Key('student_roster_row_${student.studentProfileId}'),
@@ -469,13 +519,15 @@ class _TeacherRosterAttendanceScreenState extends State<TeacherRosterAttendanceS
                 side: BorderSide(
                   color: currentSelection == 'PRESENT' ? AppColors.green : AppColors.cardBorder,
                 ),
-                onSelected: (selected) {
-                  if (selected) {
-                    setState(() {
-                      _attendanceSelections[student.studentProfileId] = 'PRESENT';
-                    });
-                  }
-                },
+                onSelected: canSubmit
+                    ? (selected) {
+                        if (selected) {
+                          setState(() {
+                            _attendanceSelections[student.studentProfileId] = 'PRESENT';
+                          });
+                        }
+                      }
+                    : null,
               ),
               const SizedBox(width: 8),
               ChoiceChip(
@@ -492,13 +544,15 @@ class _TeacherRosterAttendanceScreenState extends State<TeacherRosterAttendanceS
                 side: BorderSide(
                   color: currentSelection == 'ABSENT' ? AppColors.red : AppColors.cardBorder,
                 ),
-                onSelected: (selected) {
-                  if (selected) {
-                    setState(() {
-                      _attendanceSelections[student.studentProfileId] = 'ABSENT';
-                    });
-                  }
-                },
+                onSelected: canSubmit
+                    ? (selected) {
+                        if (selected) {
+                          setState(() {
+                            _attendanceSelections[student.studentProfileId] = 'ABSENT';
+                          });
+                        }
+                      }
+                    : null,
               ),
             ],
           ),
@@ -539,6 +593,8 @@ class _TeacherRosterAttendanceScreenState extends State<TeacherRosterAttendanceS
     final int totalCount = _roster!.students.length;
     final int unmarkedCount = totalCount - _attendanceSelections.length;
 
+    final bool canSubmit = _roster?.canSubmit ?? true;
+
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: const BoxDecoration(
@@ -558,7 +614,12 @@ class _TeacherRosterAttendanceScreenState extends State<TeacherRosterAttendanceS
                     '$presentCount Present • $absentCount Absent',
                     style: AppTypography.body.copyWith(fontWeight: FontWeight.bold),
                   ),
-                  if (unmarkedCount > 0)
+                  if (!canSubmit)
+                    Text(
+                      'Correction window closed',
+                      style: AppTypography.caption.copyWith(color: AppColors.amber),
+                    )
+                  else if (unmarkedCount > 0)
                     Text(
                       '$unmarkedCount student(s) unmarked',
                       style: AppTypography.caption.copyWith(color: AppColors.amber),
@@ -579,7 +640,7 @@ class _TeacherRosterAttendanceScreenState extends State<TeacherRosterAttendanceS
                 padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
               ),
-              onPressed: _isSubmitting ? null : _submitAttendance,
+              onPressed: (_isSubmitting || !canSubmit) ? null : _submitAttendance,
               child: _isSubmitting
                   ? const SizedBox(
                       width: 20,

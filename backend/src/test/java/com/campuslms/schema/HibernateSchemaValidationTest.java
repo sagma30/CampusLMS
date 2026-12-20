@@ -41,13 +41,13 @@ class HibernateSchemaValidationTest {
     }
 
     @Test
-    @DisplayName("SCHM-01: Hibernate ddl-auto: validate bootstraps successfully with all 27 JPA entities mapped to PostgreSQL test schema")
+    @DisplayName("SCHM-01: Hibernate ddl-auto: validate bootstraps successfully with all 28 JPA entities mapped to PostgreSQL test schema")
     void hibernateValidateAgainstFlywaySchema() {
         assertNotNull(entityManagerFactory, "EntityManagerFactory must be successfully initialized");
         assertTrue(entityManagerFactory.isOpen(), "EntityManagerFactory must be open");
 
         Set<EntityType<?>> entities = entityManagerFactory.getMetamodel().getEntities();
-        assertEquals(27, entities.size(), "Expected exactly 27 JPA entities registered in metamodel, but found: " + entities.size());
+        assertEquals(28, entities.size(), "Expected exactly 28 JPA entities registered in metamodel, but found: " + entities.size());
 
         Set<String> entityNames = entities.stream()
                 .map(EntityType::getName)
@@ -59,7 +59,7 @@ class HibernateSchemaValidationTest {
                 "StudentProfile", "TeacherProfile",
                 "Course", "CourseOffering", "CourseTeacher", "Enrollment",
                 "TimetableEntry", "LectureSession",
-                "AttendanceRecord", "AttendanceAuditLog",
+                "AttendanceRecord", "AttendanceAuditLog", "AttendanceDeadlineExtension",
                 "Assignment", "AssignmentSubmission", "AssignmentSubmissionHistory",
                 "Announcement", "CampusEvent",
                 "CourseCurriculum", "CurriculumUnit", "CurriculumTopic"

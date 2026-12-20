@@ -17,6 +17,18 @@ import 'package:frontend/src/shared/widgets/pill_badge.dart';
 /// Supported directory tabs in the Administrator Portal.
 enum AdminDirectoryTab { students, faculty }
 
+/// View modes for AdminDashboardScreen.
+enum AdminDashboardViewMode {
+  /// Full standalone dashboard with its own Scaffold, AppBar, and all sections.
+  full,
+
+  /// Tab 0: Greeting, Institutional Metrics, Useful Quick Actions, and Governance Summary.
+  home,
+
+  /// Tab 1: Student & Faculty Directories with Provisioning and Account Controls.
+  users,
+}
+
 /// Fallback dummy teacher repo when none is supplied (e.g. in legacy tests).
 class _NoOpAdminTeacherRepository implements AdminTeacherRepository {
   @override
@@ -108,6 +120,9 @@ class AdminDashboardScreen extends StatefulWidget {
   final AdminTeacherRepository? teacherRepository;
   final AdminAcademicStructureRepository? academicStructureRepository;
   final VoidCallback? onSignOut;
+  final AdminDashboardViewMode viewMode;
+  final ValueChanged<int>? onNavigateToTab;
+  final VoidCallback? onNavigateToAttendanceDeadlines;
 
   const AdminDashboardScreen({
     super.key,
@@ -116,6 +131,9 @@ class AdminDashboardScreen extends StatefulWidget {
     this.teacherRepository,
     this.academicStructureRepository,
     this.onSignOut,
+    this.viewMode = AdminDashboardViewMode.full,
+    this.onNavigateToTab,
+    this.onNavigateToAttendanceDeadlines,
   });
 
   @override
@@ -172,6 +190,30 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   }
 
   Future<void> _loadDashboardData() async {
+    if (widget.viewMode == AdminDashboardViewMode.home) {
+      setState(() {
+        _isLoadingOverview = true;
+        _overviewError = null;
+      });
+      await _fetchOverviewMetrics();
+      return;
+    }
+
+    if (widget.viewMode == AdminDashboardViewMode.users) {
+      setState(() {
+        _isLoadingStudents = true;
+        _isLoadingTeachers = true;
+        _studentsError = null;
+        _teachersError = null;
+      });
+      await Future.wait([
+        _fetchStudents(),
+        _fetchTeachers(),
+        _fetchDepartments(),
+      ]);
+      return;
+    }
+
     setState(() {
       _isLoadingOverview = true;
       _isLoadingStudents = true;
@@ -796,6 +838,54 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (widget.viewMode == AdminDashboardViewMode.home) {
+      return SafeArea(
+        child: SingleChildScrollView(
+          key: const Key('admin_home_tab_view'),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _buildGreetingHeader(),
+              const SizedBox(height: 16),
+              _buildOverviewMetricsSection(),
+              const SizedBox(height: 16),
+              _buildHomeQuickActionsSection(),
+              const SizedBox(height: 16),
+              _buildGovernancePolicyCard(),
+              const SizedBox(height: 24),
+            ],
+          ),
+        ),
+      );
+    }
+
+    if (widget.viewMode == AdminDashboardViewMode.users) {
+      return SafeArea(
+        child: SingleChildScrollView(
+          key: const Key('admin_users_tab_view'),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _buildDirectorySwitch(),
+              const SizedBox(height: 16),
+              if (_selectedTab == AdminDirectoryTab.students) ...[
+                _buildStudentProvisioningCard(context),
+                const SizedBox(height: 16),
+                _buildRegisteredStudentsSection(),
+              ] else ...[
+                _buildTeacherProvisioningCard(context),
+                const SizedBox(height: 16),
+                _buildRegisteredTeachersSection(),
+              ],
+              const SizedBox(height: 24),
+            ],
+          ),
+        ),
+      );
+    }
+
     return Scaffold(
       backgroundColor: AppColors.canvasBg,
       appBar: _buildTopAppBar(context),
@@ -829,6 +919,138 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               const SizedBox(height: 24),
             ],
           ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildHomeQuickActionsSection() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Quick Management Actions',
+          style: AppTypography.cardTitle,
+        ),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            Expanded(
+              child: _buildHomeActionTile(
+                key: const Key('admin_home_action_users'),
+                icon: Icons.people_outline,
+                title: 'User Directories',
+                subtitle: 'Manage students & faculty',
+                color: AppColors.brandRed,
+                bgColor: AppColors.brandRedLight,
+                onTap: () => widget.onNavigateToTab?.call(1),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: _buildHomeActionTile(
+                key: const Key('admin_home_action_academics'),
+                icon: Icons.school_outlined,
+                title: 'Academic Hub',
+                subtitle: 'Catalog & offerings',
+                color: AppColors.textNavy,
+                bgColor: const Color(0xFFF1F5F9),
+                onTap: () => widget.onNavigateToTab?.call(2),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            Expanded(
+              child: _buildHomeActionTile(
+                key: const Key('admin_home_action_attendance'),
+                icon: Icons.event_available_outlined,
+                title: 'Attendance Deadlines',
+                subtitle: '7-day policy & extensions',
+                color: AppColors.green,
+                bgColor: AppColors.greenLight,
+                onTap: () {
+                  if (widget.onNavigateToAttendanceDeadlines != null) {
+                    widget.onNavigateToAttendanceDeadlines!();
+                  } else {
+                    widget.onNavigateToTab?.call(2);
+                  }
+                },
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: _buildHomeActionTile(
+                key: const Key('admin_home_action_add_student'),
+                icon: Icons.person_add_outlined,
+                title: 'Enroll Student',
+                subtitle: 'Provision new account',
+                color: AppColors.textDark,
+                bgColor: const Color(0xFFF8FAFC),
+                onTap: () => _navigateToCreateStudent(context),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildHomeActionTile({
+    required Key key,
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    required Color color,
+    required Color bgColor,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      key: key,
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: AppColors.cardBg,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: AppColors.cardBorder),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: bgColor,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Icon(icon, color: color, size: 20),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              title,
+              style: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: AppColors.textDark,
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            const SizedBox(height: 2),
+            Text(
+              subtitle,
+              style: const TextStyle(
+                fontSize: 11,
+                color: AppColors.textMuted,
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ],
         ),
       ),
     );

@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:frontend/src/core/network/api_exceptions.dart';
 import 'package:frontend/src/core/theme/app_colors.dart';
-import 'package:frontend/src/core/theme/app_typography.dart';
 import 'package:frontend/src/features/attendance/models/teacher_attendance_models.dart';
 import 'package:frontend/src/features/attendance/repositories/teacher_attendance_repository.dart';
 
@@ -402,7 +401,7 @@ class _TeacherCreateLectureDialogState extends State<TeacherCreateLectureDialog>
                             const SizedBox(height: 6),
                             DropdownButtonFormField<TeacherCourseOption>(
                               key: const Key('create_lecture_course_dropdown'),
-                              value: _selectedCourse,
+                              initialValue: _selectedCourse,
                               isExpanded: true,
                               decoration: InputDecoration(
                                 contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),

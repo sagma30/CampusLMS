@@ -242,6 +242,7 @@ void main() {
         room: 'Room 102',
         enrolledCount: 20,
         markedCount: 0, // unrecorded but beyond 7 days
+        canSubmit: false,
       );
 
       final repo = _FakeTeacherAttendanceRepository([expiredLecture]);

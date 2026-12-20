@@ -1,0 +1,216 @@
+@startuml CampusLMS_Class_Diagram_B_Attendance
+!theme plain
+skinparam backgroundColor #F8FAFC
+skinparam handwritten false
+skinparam monochrome false
+skinparam shadowing false
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 12
+skinparam roundCorner 8
+skinparam dpi 300
+
+skinparam class {
+    BackgroundColor #FEF2F2
+    BorderColor #FCA5A5
+    ArrowColor #991B1B
+    HeaderBackgroundColor #991B1B
+    FontColor #0F172A
+    FontSize 12
+}
+
+skinparam classHeader {
+    FontColor #FFFFFF
+    FontSize 13
+    FontStyle bold
+}
+
+title <size:18><b>CAMPUSLMS — ATTENDANCE MANAGEMENT CLASS DIAGRAM</b></size>\n<size:12>MET Institute of Management — Department of Computer Applications (BCA)</size>
+
+package "Core Attendance Entities (Central Hub)" #FFF1F2 {
+
+    class LectureSession <<entity>> #FEF2F2 {
+        - id: Long [PK]
+        - timetableEntry: TimetableEntry [FK, nullable]
+        - courseOffering: CourseOffering [FK]
+        - teacherProfile: TeacherProfile [FK]
+        - sessionDate: LocalDate
+        - startTime: LocalTime
+        - endTime: LocalTime
+        - status: String = "SCHEDULED"
+        - conductedAt: Instant
+        --
+        + getId(): Long
+        + getSessionDate(): LocalDate
+        + getStatus(): String
+        + getConductedAt(): Instant
+        + isSevenDayWindowActive(Instant): boolean
+    }
+
+    class AttendanceRecord <<entity>> #FEF2F2 {
+        - id: Long [PK]
+        - lectureSession: LectureSession [FK]
+        - studentProfile: StudentProfile [FK]
+        - status: String (PRESENT/ABSENT)
+        - markedByTeacher: TeacherProfile [FK]
+        - markedAt: Instant
+        - updatedAt: Instant
+        - correctionReason: String
+        - version: Long [@Version]
+        --
+        + getId(): Long
+        + getStatus(): String
+        + getMarkedAt(): Instant
+        + getUpdatedAt(): Instant
+        + getCorrectionReason(): String
+        + getVersion(): Long
+    }
+
+    class AttendanceAuditLog <<entity>> #FEF2F2 {
+        - id: Long [PK]
+        - attendanceRecord: AttendanceRecord [FK]
+        - actorTeacher: TeacherProfile [FK]
+        - previousStatus: String
+        - newStatus: String
+        - reason: String
+        - changedAt: Instant
+        --
+        + getId(): Long
+        + getPreviousStatus(): String
+        + getNewStatus(): String
+        + getReason(): String
+        + getChangedAt(): Instant
+    }
+
+    class AttendanceDeadlineExtension <<entity>> #FEF2F2 {
+        - id: Long [PK]
+        - lectureSession: LectureSession [FK]
+        - grantedByUser: User [FK]
+        - originalDeadline: Instant
+        - extendedDeadline: Instant
+        - reason: String [TEXT, min 10 chars]
+        - createdAt: Instant
+        --
+        + getId(): Long
+        + getOriginalDeadline(): Instant
+        + getExtendedDeadline(): Instant
+        + getReason(): String
+        + isCurrentlyActive(Instant): boolean
+    }
+}
+
+package "Domain Enums & Constraints" #F1F5F9 {
+
+    enum AttendanceStatus <<enumeration>> #F8FAFC {
+        PRESENT
+        ABSENT
+    }
+
+    enum LectureSessionStatus <<enumeration>> #F8FAFC {
+        SCHEDULED
+        CONDUCTED
+        CANCELLED
+    }
+}
+
+package "Contextual Institutional Entities" #EFF6FF {
+
+    class TeacherProfile <<entity>> #EFF6FF {
+        - id: Long [PK]
+        - employeeId: String [UK]
+        - firstName: String
+        - lastName: String
+        --
+        + getId(): Long
+        + getEmployeeId(): String
+        + getFullName(): String
+    }
+
+    class StudentProfile <<entity>> #EFF6FF {
+        - id: Long [PK]
+        - studentId: String [UK]
+        - firstName: String
+        - lastName: String
+        - division: String
+        --
+        + getId(): Long
+        + getStudentId(): String
+        + getFullName(): String
+    }
+
+    class CourseOffering <<entity>> #F0FDF4 {
+        - id: Long [PK]
+        - course: Course [FK]
+        - academicTerm: AcademicTerm [FK]
+        --
+        + getId(): Long
+        + getCourse(): Course
+    }
+
+    class Course <<entity>> #F0FDF4 {
+        - id: Long [PK]
+        - code: String [UK]
+        - name: String
+        - courseType: String
+        --
+        + getId(): Long
+        + getCode(): String
+        + getName(): String
+    }
+
+    class TimetableEntry <<entity>> #F0FDF4 {
+        - id: Long [PK]
+        - dayOfWeek: String
+        - startTime: LocalTime
+        - endTime: LocalTime
+        - room: String
+        --
+        + getId(): Long
+        + getDayOfWeek(): String
+        + getRoom(): String
+    }
+
+    class User <<entity>> #EFF6FF {
+        - id: Long [PK]
+        - email: String [UK]
+        - role: Role [FK]
+        --
+        + getId(): Long
+        + getEmail(): String
+    }
+}
+
+' Relationships & Multiplicities
+CourseOffering "0..*" --> "1" Course : course
+LectureSession "0..*" --> "1" CourseOffering : courseOffering
+LectureSession "0..*" --> "1" TeacherProfile : teacherProfile
+LectureSession "0..*" --> "0..1" TimetableEntry : timetableEntry
+
+AttendanceRecord "0..*" --> "1" LectureSession : lectureSession
+AttendanceRecord "0..*" --> "1" StudentProfile : studentProfile
+AttendanceRecord "0..*" --> "1" TeacherProfile : markedByTeacher
+
+AttendanceAuditLog "0..*" --> "1" AttendanceRecord : attendanceRecord
+AttendanceAuditLog "0..*" --> "1" TeacherProfile : actorTeacher
+
+AttendanceDeadlineExtension "0..*" --> "1" LectureSession : lectureSession
+AttendanceDeadlineExtension "0..*" --> "1" User : grantedByUser (ADMIN)
+
+' Notes for Business Rules
+note top of AttendanceRecord
+  <b>Attendance Invariant:</b>
+  Unique constraint: (lecture_session_id, student_profile_id)
+  Teacher can mark/correct only within 7 days
+  unless active AttendanceDeadlineExtension exists.
+  @Version provides optimistic concurrency locking.
+end note
+
+note bottom of AttendanceDeadlineExtension
+  <b>Admin Deadline Extension:</b>
+  Granted only by ADMIN for exceptional cases.
+  Requires mandatory meaningful justification.
+  Does NOT alter student records directly.
+  Permits teacher to mark within extended deadline.
+end note
+
+@enduml
+

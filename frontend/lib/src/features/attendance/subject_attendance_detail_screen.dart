@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:frontend/src/core/network/websocket_service.dart';
 import 'package:frontend/src/core/theme/app_colors.dart';
 import 'package:frontend/src/core/theme/app_typography.dart';
 import 'package:frontend/src/features/attendance/attendance_history_screen.dart';
@@ -15,12 +17,14 @@ class SubjectAttendanceDetailScreen extends StatefulWidget {
   final SubjectAttendance subject;
   final String studentId;
   final AttendanceRepository repository;
+  final WebSocketService? webSocketService;
 
   const SubjectAttendanceDetailScreen({
     super.key,
     required this.subject,
     this.studentId = 'student-saniya',
     this.repository = const MockAttendanceRepository(),
+    this.webSocketService,
   });
 
   @override
@@ -32,11 +36,25 @@ class _SubjectAttendanceDetailScreenState
     extends State<SubjectAttendanceDetailScreen> {
   late SubjectAttendance _currentSubject;
   String? _refreshErrorMessage;
+  StreamSubscription? _wsSubscription;
 
   @override
   void initState() {
     super.initState();
     _currentSubject = widget.subject;
+
+    _wsSubscription = widget.webSocketService?.onAttendanceUpdated.listen((event) {
+      final targetId = int.tryParse(_currentSubject.courseOfferingId.replaceAll(RegExp(r'[^0-9]'), ''));
+      if (targetId != null && targetId == event.courseOfferingId) {
+        _refreshSubject();
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _wsSubscription?.cancel();
+    super.dispose();
   }
 
   @override
@@ -115,9 +133,12 @@ class _SubjectAttendanceDetailScreenState
             _buildPolicyCard(),
             const SizedBox(height: 20),
 
-            // G. Footer Disclaimer
-            _buildFooterDisclaimer(),
-            const SizedBox(height: 24),
+            // G. Footer Disclaimer (only displayed for demonstration data)
+            if (_currentSubject.isDemonstrationData) ...[
+              _buildFooterDisclaimer(),
+              const SizedBox(height: 16),
+            ],
+            const SizedBox(height: 16),
           ],
         ),
       ),
@@ -504,6 +525,7 @@ class _SubjectAttendanceDetailScreenState
                     subject: _currentSubject,
                     studentId: widget.studentId,
                     repository: widget.repository,
+                    webSocketService: widget.webSocketService,
                   ),
                 ),
               );
@@ -660,6 +682,7 @@ class _SubjectAttendanceDetailScreenState
 
   Widget _buildFooterDisclaimer() {
     return Center(
+      key: const Key('subject_detail_footer_disclaimer'),
       child: Text(
         'Fictional academic demonstration records only. Does not represent official college records or enforce examination eligibility.',
         textAlign: TextAlign.center,
